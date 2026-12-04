@@ -1592,6 +1592,12 @@ body{line-height:1.5}
 .app-shell[data-theme="dark"] .gradebook-table td{color:#e0e8f3}
 .app-shell[data-theme="dark"] .gradebook-table td small{color:#b7c4d6}
 .app-shell[data-theme="dark"] .gradebook-table td input{border-color:#405572;background:#1b2d47;color:#edf3fb}
+.route-error{min-height:100svh;display:grid;place-items:center;padding:24px;background:#f6f8fb}
+.route-error-card{width:min(100%,560px);padding:clamp(22px,5vw,40px);border:1px solid #dce4ed;border-radius:16px;background:#fff}
+.route-error-card h1{margin:10px 0 8px;font-size:clamp(25px,5vw,34px);letter-spacing:-.04em}
+.route-error-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.route-error-actions .button-secondary{border:1px solid #d5dfeb;background:#fff;color:#29425f}
+.route-error-actions .button-secondary:hover{background:#f2f6fb}
 .institution-logos{display:flex;align-items:center;justify-content:center;gap:9px;min-width:0;flex:none}
 .institution-logos a{display:grid;place-items:center;flex:none;width:64px;height:56px;min-width:0;padding:4px;border:1px solid #dce4ed;border-radius:9px;background:#fff;overflow:visible}
 .institution-logos img{display:block;width:auto;height:100%;max-width:100%;object-fit:contain;object-position:center}
