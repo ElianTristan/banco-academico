@@ -15,10 +15,10 @@ const roleNames: Record<AppRole, string> = { alumno: "Alumno", docente: "Docente
 const acceptedMimeTypes = ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "audio/mpeg", "audio/mp4", "audio/ogg", "audio/wav", "audio/webm", "video/mp4", "video/webm", "video/quicktime"];
 const maxFileSize = 25 * 1024 * 1024;
 
-export function ChatWorkspace({ userId, ready, contacts, conversations }: { userId: string; ready: boolean; contacts: Contact[]; conversations: Conversation[] }) {
+export function ChatWorkspace({ userId, ready, contacts, conversations, initialConversationId }: { userId: string; ready: boolean; contacts: Contact[]; conversations: Conversation[]; initialConversationId?: string }) {
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(conversations[0]?.conversation_id ?? null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialConversationId ?? conversations[0]?.conversation_id ?? null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [filter, setFilter] = useState("");
