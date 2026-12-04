@@ -173,6 +173,19 @@ export async function createManagedUser(formData: FormData): Promise<AdminAction
   return { ok: true };
 }
 
+export async function getManagedUserLastAccess(userId: string) {
+  if (!z.string().uuid().safeParse(userId).success) return { ok: false as const, error: "La cuenta seleccionada no es válida." };
+  const administrator = await getActiveAdministrator();
+  if ("ok" in administrator) return { ok: false as const, error: administrator.ok ? "No se pudo verificar la cuenta administradora." : administrator.error };
+  if (!hasSupabaseServiceRoleConfig()) return { ok: false as const, error: "La consulta requiere configuración administrativa del servidor." };
+  const { data, error } = await createServiceRoleClient().auth.admin.getUserById(userId);
+  if (error) {
+    console.error("Could not read the last sign-in time for a managed account.", error);
+    return { ok: false as const, error: "No se pudo consultar el último acceso." };
+  }
+  return { ok: true as const, lastAccess: data.user.last_sign_in_at ?? null };
+}
+
 export async function updateManagedUser(formData: FormData): Promise<AdminActionResult> {
   const parsed = z.object({
     userId: z.string().uuid(), role: z.enum(["alumno", "docente"]),
