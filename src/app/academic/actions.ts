@@ -7,6 +7,14 @@ import { revalidatePath } from "next/cache";
 type ActionResult = { ok: true; data?: { url?: string; conversationId?: string } } | { ok: false; error: string };
 const materialType = z.enum(["Apuntes", "Guía", "Ejercicios", "Presentación", "Práctica", "Lectura", "Resumen", "Otro"]);
 const idValue = z.string().uuid();
+const materialUploadLimit = 25 * 1024 * 1024;
+const materialMimeTypes = new Set([
+  "application/pdf", "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/plain",
+]);
+const materialExtensions = new Set(["pdf", "doc", "docx", "ppt", "pptx", "xls", "xlsx", "txt"]);
 
 async function actor() {
   const supabase = await createClient();
@@ -293,6 +301,28 @@ export async function publishMaterial(formData: FormData): Promise<ActionResult>
   if (error || !data) return { ok: false, error: "No se pudo enviar el material. Revisa la materia y tus permisos." };
   await supabase.from("activity_logs").insert({ user_id: user.id, action: "Publicó material para revisión", module: "Biblioteca", record_id: data.id, description: values.data.title });
   return { ok: true };
+}
+
+export async function createMaterialUploadUrl(fileName: string, mimeType: string, fileSize: number) {
+  const safeName = z.string().trim().min(1).max(255).safeParse(fileName);
+  const parsedMime = z.string().trim().max(150).safeParse(mimeType);
+  const parsedSize = z.number().int().positive().max(materialUploadLimit).safeParse(fileSize);
+  const extension = safeName.success ? safeName.data.split(".").pop()?.toLowerCase() ?? "" : "";
+  if (!safeName.success || !parsedMime.success || !parsedSize.success || !materialExtensions.has(extension) || (parsedMime.data && !materialMimeTypes.has(parsedMime.data))) {
+    return { ok: false as const, error: "El archivo debe ser PDF, Word, PowerPoint, Excel o texto y pesar máximo 25 MiB." };
+  }
+  const { supabase, user, role } = await actor();
+  if (!user || !["alumno", "docente"].includes(role ?? "")) {
+    return { ok: false as const, error: "Inicia sesión con una cuenta académica activa para subir material." };
+  }
+  const cleanName = safeName.data.normalize("NFKD").replace(/[^a-zA-Z0-9._-]/g, "-").slice(-100);
+  const path = `${user.id}/${crypto.randomUUID()}/${cleanName}`;
+  const { data, error } = await supabase.storage.from("academic-materials").createSignedUploadUrl(path, { upsert: false });
+  if (error || !data?.token) {
+    console.error("Could not create a signed academic material upload URL.", { code: error?.name, status: (error as { statusCode?: string } | null)?.statusCode });
+    return { ok: false as const, error: "No se pudo preparar la carga. Revisa tu conexión y vuelve a intentarlo." };
+  }
+  return { ok: true as const, data: { path: data.path, token: data.token } };
 }
 
 export async function reviewMaterial(materialId: string, status: "Aprobado" | "Rechazado", note = ""): Promise<ActionResult> {
