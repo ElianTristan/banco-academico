@@ -183,6 +183,21 @@ export const BACKUP_TABLES: readonly TableDefinition[] = [
     category: "comunidad",
   },
   {
+    name: "enlaces",
+    primaryKey: "id",
+    dependencies: ["profiles", "subjects"],
+    allowedFields: ["id","titulo","url","descripcion","categoria","materia_id","materia_nombre","etiquetas","autor_id","autor_nombre","autor_rol","estado","revisado_por","revisado_en","created_at","archived_at"],
+    label: "Enlaces sugeridos",
+    category: "comunidad",
+  },
+  {
+    name: "enlaces_reportes",
+    primaryKey: "id",
+    dependencies: ["enlaces", "profiles"],
+    label: "Reportes de enlaces",
+    category: "comunidad",
+  },
+  {
     name: "chat_conversations",
     primaryKey: "id",
     dependencies: ["profiles"],
