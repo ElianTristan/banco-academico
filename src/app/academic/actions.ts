@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
+import { createClient,createServiceRoleClient,hasSupabaseServiceRoleConfig } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { recordAuditEvent } from "@/lib/audit";
 
@@ -341,6 +341,12 @@ export async function reviewMaterial(materialId: string, status: "Aprobado" | "R
   for (const path of ["/admin", "/admin/materiales", "/docente/materiales", "/docente/mis-materiales", "/alumno/explorar", "/alumno/favoritos"]) revalidatePath(path);
   return { ok: true };
 }
+
+export async function archiveMaterial(materialId:string):Promise<ActionResult>{if(!idValue.safeParse(materialId).success)return {ok:false,error:"Material inválido."};const {user,role}=await actor();if(!user||role!=="administrador")return {ok:false,error:"Solo administración puede archivar materiales."};if(!hasSupabaseServiceRoleConfig())return {ok:false,error:"Falta la configuración administrativa del servidor."};const service=createServiceRoleClient();const {data,error}=await service.from("materials").update({archived_at:new Date().toISOString()}).eq("id",materialId).select("id,title").maybeSingle();if(error||!data)return {ok:false,error:"No se pudo archivar el material. Verifica que esté aplicada la migración 0024."};await recordAuditEvent({actorId:user.id,action:"archivo_material",module:"Biblioteca",resourceType:"material",resourceId:data.id,after:{titulo:data.title,archived:true}});for(const path of ["/admin/materiales","/alumno/explorar","/docente/materiales","/alumno/mis-materiales","/docente/mis-materiales"])revalidatePath(path);return {ok:true};}
+
+export async function restoreMaterial(materialId:string):Promise<ActionResult>{if(!idValue.safeParse(materialId).success)return {ok:false,error:"Material inválido."};const {user,role}=await actor();if(!user||role!=="administrador")return {ok:false,error:"Solo administración puede restaurar materiales."};if(!hasSupabaseServiceRoleConfig())return {ok:false,error:"Falta la configuración administrativa del servidor."};const service=createServiceRoleClient();const {data,error}=await service.from("materials").update({archived_at:null}).eq("id",materialId).select("id,title").maybeSingle();if(error||!data)return {ok:false,error:"No se pudo restaurar el material."};await recordAuditEvent({actorId:user.id,action:"restauro_material",module:"Biblioteca",resourceType:"material",resourceId:data.id,after:{titulo:data.title,archived:false}});for(const path of ["/admin/materiales","/alumno/explorar","/docente/materiales","/alumno/mis-materiales","/docente/mis-materiales"])revalidatePath(path);return {ok:true};}
+
+export async function listArchivedMaterials(){const {supabase,user,role}=await actor();if(!user||role!=="administrador")return {ok:false as const,error:"Solo administración puede consultar materiales archivados.",items:[]};const items=[];for(let offset=0;offset<10000;offset+=500){const {data,error}=await supabase.from("materials").select("id,title,description,material_type,status,semester,unit,storage_path,file_size,download_count,created_at,created_by,review_note,subject_id,archived_at").not("archived_at","is",null).order("archived_at",{ascending:false}).range(offset,offset+499);if(error)return {ok:false as const,error:"No se pudieron cargar los materiales archivados.",items:[]};items.push(...(data??[]));if(!data||data.length<500)break;}const authorMap=new Map<string,{author_name:string;author_role:string}>();for(let index=0;index<items.length;index+=500){const {data}=await supabase.rpc("list_visible_material_authors",{target_material_ids:items.slice(index,index+500).map(item=>item.id)});for(const author of data??[])authorMap.set(author.material_id,{author_name:author.author_name,author_role:author.author_role});}return {ok:true as const,items:items.map(item=>({...item,author_name:authorMap.get(item.id)?.author_name??"Comunidad académica",author_role:authorMap.get(item.id)?.author_role??null}))};}
 
 export async function toggleFavorite(materialId: string, isFavorite: boolean): Promise<ActionResult> {
   if (!idValue.safeParse(materialId).success) return { ok: false, error: "Material inválido." };

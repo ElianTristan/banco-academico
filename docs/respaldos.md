@@ -43,5 +43,5 @@ Para recuperar infraestructura, crea/restaura una instancia compatible o sigue e
 
 - No se implementó integración automática con Google Drive.
 - El ZIP de base de datos conserva rutas de Storage, no copia los binarios.
-- Usuarios desactivados se conservan. El archivado/restauración lógica de materiales requiere una política operativa adicional; la aplicación no borra datos para cerrar semestres.
+- Las bajas de usuario son inactivaciones que conservan historial. Administración puede archivar y restaurar materiales; aplica también `0024_material_archiving.sql`.
 - No se ha probado el restore contra una base real en esta rama. Prueba primero en un proyecto de staging con una copia de respaldo.
