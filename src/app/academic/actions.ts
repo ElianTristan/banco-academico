@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
+import { recordAuditEvent } from "@/lib/audit";
 
 type ActionResult = { ok: true; data?: { url?: string; conversationId?: string } } | { ok: false; error: string };
 const materialType = z.enum(["Apuntes", "Guía", "Ejercicios", "Presentación", "Práctica", "Lectura", "Resumen", "Otro"]);
@@ -300,6 +301,7 @@ export async function publishMaterial(formData: FormData): Promise<ActionResult>
   }).select("id").single();
   if (error || !data) return { ok: false, error: "No se pudo enviar el material. Revisa la materia y tus permisos." };
   await supabase.from("activity_logs").insert({ user_id: user.id, action: "Publicó material para revisión", module: "Biblioteca", record_id: data.id, description: values.data.title });
+  await recordAuditEvent({ actorId: user.id, action: "subio_material", module: "Biblioteca", resourceType: "material", resourceId: data.id, after: { titulo: values.data.title, estado: "Pendiente" } });
   for (const path of ["/admin", "/admin/materiales", "/docente/materiales", "/docente/subir", "/docente/mis-materiales", "/alumno/explorar", "/alumno/subir", "/alumno/mis-materiales"]) revalidatePath(path);
   return { ok: true };
 }
@@ -333,6 +335,7 @@ export async function reviewMaterial(materialId: string, status: "Aprobado" | "R
   const { error } = await supabase.from("materials").update({ status, reviewed_by: user.id, reviewed_at: new Date().toISOString(), review_note: note.slice(0, 1000) }).eq("id", materialId);
   if (error) return { ok: false, error: "No se pudo guardar la revisión." };
   await supabase.from("activity_logs").insert({ user_id: user.id, action: status === "Aprobado" ? "Aprobó material" : "Rechazó material", module: "Biblioteca", record_id: materialId, description: note.slice(0, 1000) || status });
+  await recordAuditEvent({ actorId: user.id, action: status === "Aprobado" ? "aprobo_material" : "rechazo_material", module: "Biblioteca", resourceType: "material", resourceId: materialId, after: { estado: status, nota: note.slice(0, 1000) } });
   for (const path of ["/admin", "/admin/materiales", "/docente/materiales", "/docente/mis-materiales", "/alumno/explorar", "/alumno/favoritos"]) revalidatePath(path);
   return { ok: true };
 }

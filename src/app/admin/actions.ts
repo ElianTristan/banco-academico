@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient, createPasswordVerificationClient, createServiceRoleClient, hasSupabaseConfig, hasSupabaseServiceRoleConfig } from "@/lib/supabase/server";
 import { TEMPORARY_PASSWORD } from "@/lib/constants";
+import { recordAuditEvent } from "@/lib/audit";
 
 type AdminActionResult = { ok: true } | { ok: false; error: string };
 
@@ -170,6 +171,7 @@ export async function createManagedUser(formData: FormData): Promise<AdminAction
   revalidatePath("/admin/usuarios");
   revalidatePath("/admin/alumnos");
   revalidatePath("/admin/docentes");
+  await recordAuditEvent({ actorId: administrator.actorId, action: "creo_usuario", module: "Usuarios", resourceType: "usuario", resourceId: createdUser.id, after: { rol: parsed.data.role, activo: true } });
   return { ok: true };
 }
 
@@ -240,6 +242,7 @@ export async function updateManagedUser(formData: FormData): Promise<AdminAction
   }
 
   for (const path of ["/admin/usuarios", "/admin/alumnos", "/admin/docentes"]) revalidatePath(path);
+  await recordAuditEvent({ actorId: administrator.actorId, action: "edito_usuario", module: "Usuarios", resourceType: "usuario", resourceId: parsed.data.userId, before: { rol: targetProfile.role }, after: { rol: parsed.data.role } });
   return { ok: true };
 }
 
@@ -456,6 +459,7 @@ async function deactivateManagedUserRecord(userId: string, allowAdministrator: b
   revalidatePath("/admin/administradores");
   revalidatePath("/admin/alumnos");
   revalidatePath("/admin/docentes");
+  await recordAuditEvent({ actorId: administrator.actorId, action: "desactivo_usuario", module: "Usuarios", resourceType: "usuario", resourceId: userId, before: { rol: target.role, activo: true }, after: { rol: target.role, activo: false } });
   return { ok: true };
 }
 
@@ -517,6 +521,7 @@ async function reactivateManagedUserRecord(userId: string, allowAdministrator: b
   revalidatePath("/admin/administradores");
   revalidatePath("/admin/alumnos");
   revalidatePath("/admin/docentes");
+  await recordAuditEvent({ actorId: administrator.actorId, action: "reactivo_usuario", module: "Usuarios", resourceType: "usuario", resourceId: userId, before: { rol: target.role, activo: false }, after: { rol: target.role, activo: true } });
   return { ok: true };
 }
 

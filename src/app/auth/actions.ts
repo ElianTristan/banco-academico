@@ -8,6 +8,7 @@ import {
   hasSupabaseServiceRoleConfig,
 } from "@/lib/supabase/server";
 import { TEMPORARY_PASSWORD } from "@/lib/constants";
+import { recordAuditEvent } from "@/lib/audit";
 
 const emailSchema = z.string().trim().email("Escribe un correo válido.");
 const appRoleSchema = z.enum(["alumno", "docente", "administrador"]);
@@ -323,6 +324,7 @@ export async function updatePassword(formData: FormData) {
     console.error("Supabase Auth could not update the account password.", { status: error.status, code: error.code });
     redirect("/recuperar/nueva?error=actualizar");
   }
+  await recordAuditEvent({ actorId: user.id, action: "restablecio_contrasena", module: "Autenticación", resourceType: "usuario", resourceId: user.id });
   if (hasSupabaseServiceRoleConfig()) {
     const { error: adminUpdateError } = await createServiceRoleClient().auth.admin.updateUserById(user.id, {
       app_metadata: { must_change_password: false },

@@ -1658,6 +1658,21 @@ body{line-height:1.5}
 @media(max-width:520px){.material-filters{grid-template-columns:1fr}.material-search{grid-column:auto}.material-upload-trigger{width:100%;justify-content:center}.material-heading{align-items:flex-start;flex-direction:column}.material-preview{padding:12px}}
 @media(max-width:620px){.admin-account-detail dl{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-directory-search>div select{flex:1;min-width:125px}}
 @media(max-width:620px){.institution-logos{gap:6px}.institution-logos-auth{margin-bottom:12px}.institution-logos-auth a{width:44px;height:40px}.institution-logos-footer a{width:42px;height:38px}.auth-confirm-page{align-content:start;padding:24px 16px}.auth-confirm-card{margin-top:8vh}}
+.audit-log-workspace{display:grid;gap:14px}
+.audit-filter-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:end}
+.audit-filter-grid label{display:grid;gap:5px;color:#586b82;font-size:10px;font-weight:650}
+.audit-filter-grid input,.audit-filter-grid select{width:100%;min-width:0;height:39px;padding:0 9px;border:1px solid #dce4ed;border-radius:9px;background:#fff;color:#263a52;font-size:11px}
+.audit-filter-grid button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:39px}
+.audit-day-groups{display:grid;gap:17px}.audit-day-groups h3{margin:2px 0 8px;color:#52657e;font-size:12px;text-transform:capitalize}
+.audit-event{border-top:1px solid #e6ebf2}.audit-event-summary{display:flex;align-items:center;gap:11px;width:100%;padding:12px 4px;border:0;background:transparent;color:#263a52;text-align:left;cursor:pointer}
+.audit-result{flex:none;padding:4px 7px;border-radius:999px;font-size:9px;font-weight:700}.audit-result-correcto{background:#eaf4ef;color:#28664f}.audit-result-fallido{background:#fff0ee;color:#a5392b}
+.audit-event-text{display:grid;gap:3px;min-width:0}.audit-event-text strong{font-size:12px;overflow-wrap:anywhere}.audit-event-text small{color:#728198;font-size:10px}
+.audit-event-detail{display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px 12px;padding:12px;margin:0 0 10px;border-radius:10px;background:#f6f8fb;font-size:10px}.audit-event-detail dt{color:#66788e;font-weight:650}.audit-event-detail dd{min-width:0;margin:0;overflow-wrap:anywhere}.audit-event-detail pre{max-height:180px;overflow:auto;margin:0;white-space:pre-wrap}
+.audit-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#67798d;font-size:11px}.audit-pagination>div{display:flex;gap:8px}.audit-pagination .button{padding:8px 11px;font-size:11px}
+.app-shell[data-theme="dark"] .audit-filter-grid label,.app-shell[data-theme="dark"] .audit-day-groups h3,.app-shell[data-theme="dark"] .audit-event-summary,.app-shell[data-theme="dark"] .audit-pagination{color:#d5e0ef}
+.app-shell[data-theme="dark"] .audit-filter-grid input,.app-shell[data-theme="dark"] .audit-filter-grid select,.app-shell[data-theme="dark"] .audit-event-detail{border-color:#405572;background:#1b2d47;color:#edf3fb}
+@media(max-width:760px){.audit-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.audit-filter-grid{grid-template-columns:1fr}.audit-pagination{align-items:flex-start;flex-direction:column}}
 @media(max-width:620px){
   .gradebook-controls,.gradebook-assessment{grid-template-columns:1fr}
   .gradebook-controls .button{width:100%}
