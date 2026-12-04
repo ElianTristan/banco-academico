@@ -1379,11 +1379,12 @@ body{line-height:1.5}
 .notification-heading>div{display:grid;gap:3px}.notification-heading strong{font-size:14px}.notification-heading span{font-size:11px;color:#81909c}
 .notification-heading button{display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:9px;background:#f1f5f9;color:#49657e;cursor:pointer}.notification-heading button:disabled{opacity:.45;cursor:default}
 .notification-popover ul{list-style:none;padding:0;margin:0}.notification-popover li{border-bottom:1px solid #edf1f5}
-.notification-popover li>button{width:100%;display:flex;align-items:flex-start;gap:11px;padding:13px 15px;border:0;background:transparent;text-align:left;color:inherit;cursor:pointer}
-.notification-popover li>button:hover{background:#f6f9fc}.notification-popover li.is-unread{background:#f7faff}
+.notification-popover li>a{width:100%;display:flex;align-items:flex-start;gap:11px;padding:13px 15px;border:0;background:transparent;text-align:left;color:inherit;cursor:pointer;text-decoration:none}
+.notification-popover li>a:hover{background:#f6f9fc}.notification-popover li.is-unread{background:#f7faff}
 .notification-kind{display:grid;place-items:center;flex:none;width:33px;height:33px;border-radius:10px;background:#e8f0fb;color:#376a9e}.notification-kind.kind-tarea{background:#fff2df;color:#ad6b0b}
+.notification-kind.kind-material_subido,.notification-kind.kind-material_resuelto{background:#eaf4ef;color:#28664f}.notification-kind.kind-periodo_cierre{background:#fff2df;color:#ad6b0b}.notification-kind.kind-mensaje_nuevo{background:#f0eafa;color:#68499a}
 .notification-copy{min-width:0;display:grid;gap:4px;flex:1}.notification-copy strong{font-size:12px}.notification-copy>span{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;color:#637384;font-size:11px;line-height:1.4}.notification-copy small{color:#8a98a4;font-size:10px}
-.notification-popover li>button>i{flex:none;width:8px;height:8px;margin-top:5px;border-radius:50%;background:#e53945}
+.notification-popover li>a>i{flex:none;width:8px;height:8px;margin-top:5px;border-radius:50%;background:#e53945}
 .notification-empty{padding:22px 15px;text-align:center;color:#7c8995;font-size:12px}.notification-all-link{display:block;padding:13px;text-align:center;color:#286397;text-decoration:none;font-size:12px;font-weight:700}.notification-all-link:hover{background:#f5f8fc}
 .user-action-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 16px}
 .user-action-card{display:flex;align-items:center;gap:13px;min-height:92px;padding:16px;border:1px solid var(--line);border-top:4px solid transparent;border-radius:13px;background:#fff;text-align:left;cursor:pointer;box-shadow:0 4px 14px rgba(23,43,62,.06);transition:transform .18s,box-shadow .18s,border-color .18s}

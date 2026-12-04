@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Bell, CheckCheck, ClipboardList, Megaphone } from "lucide-react";
+import { Bell, BookOpen, CalendarDays, CheckCheck, ClipboardList, Megaphone, MessageCircle } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 
-type Notice = { id: string; tipo: "tarea" | "anuncio"; titulo: string; mensaje: string; remitente_nombre: string; remitente_rol: string; leida: boolean; fecha_creacion: string };
+type Notice = { id: string; tipo: string; titulo: string; mensaje: string; remitente_nombre: string; remitente_rol: string; leida: boolean; fecha_creacion: string; enlace:string|null };
 type Payload = { items: Notice[]; unreadCount: number };
 
 function relativeTime(value: string) {
@@ -17,7 +18,7 @@ function relativeTime(value: string) {
   return `hace ${days} d`;
 }
 
-export function NotificationBell({ href }: { href: string }) {
+export function NotificationBell({ href,userId }: { href: string; userId:string }) {
   const [payload, setPayload] = useState<Payload>({ items: [], unreadCount: 0 });
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
@@ -35,8 +36,10 @@ export function NotificationBell({ href }: { href: string }) {
   useEffect(() => {
     void refresh();
     const timer = window.setInterval(() => void refresh(), 30000);
-    return () => window.clearInterval(timer);
-  }, [refresh]);
+    const supabase=createClient();
+    const channel=supabase.channel(`notifications:${userId}`).on("postgres_changes",{event:"*",schema:"public",table:"notificaciones",filter:`usuario_destino_id=eq.${userId}`},()=>void refresh()).subscribe();
+    return () => {window.clearInterval(timer);void supabase.removeChannel(channel);};
+  }, [refresh,userId]);
 
   useEffect(() => {
     function outside(event: MouseEvent) { if (!root.current?.contains(event.target as Node)) setOpen(false); }
@@ -71,9 +74,9 @@ export function NotificationBell({ href }: { href: string }) {
     {open && <section ref={popover} className="notification-popover" aria-label="Notificaciones recientes">
       <div className="notification-heading"><div><strong>Notificaciones</strong><span>{count} sin leer</span></div><button type="button" onClick={() => void mark()} disabled={!count} aria-label="Marcar todas como leídas"><CheckCheck size={17}/></button></div>
       {error ? <p className="notification-empty" role="alert">{error}</p> : payload.items.length === 0 ? <p className="notification-empty">No tienes notificaciones.</p> : <ul>{payload.items.map(item => {
-        const Icon = item.tipo === "tarea" ? ClipboardList : Megaphone;
+        const Icon = item.tipo === "tarea" ? ClipboardList : item.tipo.startsWith("material") ? BookOpen : item.tipo.startsWith("periodo") ? CalendarDays : item.tipo==="mensaje_nuevo" ? MessageCircle : item.tipo==="anuncio" ? Megaphone : Bell;
         const roleName = item.remitente_rol === "administrador" ? "Administrador" : "Profesor";
-        return <li key={item.id} className={item.leida ? "is-read" : "is-unread"}><button type="button" onClick={() => { if (!item.leida) void mark(item.id); setOpen(false); }}><span className={`notification-kind kind-${item.tipo}`}><Icon size={16}/></span><span className="notification-copy"><strong>{item.titulo}</strong><span>{item.mensaje}</span><small>{item.remitente_nombre || roleName} · {roleName} · {relativeTime(item.fecha_creacion)}</small></span>{!item.leida && <i aria-label="Sin leer"/>}</button></li>;
+        return <li key={item.id} className={item.leida ? "is-read" : "is-unread"}><Link href={item.enlace||href} onClick={() => { if (!item.leida) void mark(item.id); setOpen(false); }}><span className={`notification-kind kind-${item.tipo}`}><Icon size={16}/></span><span className="notification-copy"><strong>{item.titulo}</strong><span>{item.mensaje}</span><small>{item.remitente_nombre || roleName} · {roleName} · {relativeTime(item.fecha_creacion)}</small></span>{!item.leida && <i aria-label="Sin leer"/>}</Link></li>;
       })}</ul>}
       <Link className="notification-all-link" href={href} onClick={() => setOpen(false)}>Ver todas</Link>
     </section>}

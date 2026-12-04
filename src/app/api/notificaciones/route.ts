@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const limit = Math.max(1, Math.min(30, Number(url.searchParams.get("limit") || 10)));
   const [list, count] = await Promise.all([
-    session.supabase.from("notificaciones").select("id,tipo,titulo,mensaje,remitente_id,remitente_nombre,remitente_rol,leida,fecha_creacion").eq("usuario_destino_id", session.user.id).order("fecha_creacion", { ascending: false }).limit(limit),
+    session.supabase.from("notificaciones").select("id,tipo,titulo,mensaje,remitente_id,remitente_nombre,remitente_rol,leida,fecha_creacion,enlace").eq("usuario_destino_id", session.user.id).order("fecha_creacion", { ascending: false }).limit(limit),
     session.supabase.from("notificaciones").select("id", { count: "exact", head: true }).eq("usuario_destino_id", session.user.id).eq("leida", false),
   ]);
   if (list.error || count.error) return NextResponse.json({ error: "No se pudieron cargar las notificaciones." }, { status: 500 });
