@@ -5,6 +5,7 @@ import { InstitutionalFooter } from "@/components/institutional-footer";
 import { PageTransition } from "@/components/page-transition";
 import { RemotePhoto } from "@/components/remote-photo";
 import { appInfo } from "@/lib/app-info";
+import { InstitutionalLogos } from "@/components/institutional-logos";
 import { visualAssets } from "@/lib/visual-assets";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
@@ -15,6 +16,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           <Link className="auth-brand-link" href="/login" aria-label={`${appInfo.name}, acceso`}><BrandLockup size="compact"/></Link>
           <span className="auth-secure-label"><LockKeyhole size={14} aria-hidden="true"/> Acceso institucional</span>
         </header>
+        <InstitutionalLogos variant="auth" />
         <section className="auth-card">{children}</section>
       </main>
       <aside className="auth-visual-panel" aria-label="Banco Académico, plataforma académica del ITSLP">

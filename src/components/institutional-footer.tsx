@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BookOpen, Facebook, Globe2, Headset, Instagram, Mail, Download } from "lucide-react";
 import { appInfo } from "@/lib/app-info";
+import { InstitutionalLogos } from "@/components/institutional-logos";
 
 export function InstitutionalFooter({ variant = "system" }: { variant?: "system" | "auth" }) {
   const mailto = appInfo.supportEmail
@@ -10,6 +11,7 @@ export function InstitutionalFooter({ variant = "system" }: { variant?: "system"
 
   return (
     <footer className={`institutional-footer institutional-footer-${variant}`}>
+      <InstitutionalLogos variant="footer" />
       <div className="institutional-footer-brand">
         <strong>{appInfo.name}</strong>
         <span>{appInfo.institution} · v{appInfo.version}</span>

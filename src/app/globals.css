@@ -1592,6 +1592,21 @@ body{line-height:1.5}
 .app-shell[data-theme="dark"] .gradebook-table td{color:#e0e8f3}
 .app-shell[data-theme="dark"] .gradebook-table td small{color:#b7c4d6}
 .app-shell[data-theme="dark"] .gradebook-table td input{border-color:#405572;background:#1b2d47;color:#edf3fb}
+.institution-logos{display:flex;align-items:center;justify-content:center;gap:9px;min-width:0;flex:none}
+.institution-logos a{display:grid;place-items:center;flex:none;width:64px;height:56px;min-width:0;padding:4px;border:1px solid #dce4ed;border-radius:9px;background:#fff;overflow:visible}
+.institution-logos img{display:block;width:auto;height:100%;max-width:100%;object-fit:contain;object-position:center}
+.sidebar .institution-logos{grid-template-columns:none;margin:-13px 4px 17px;align-items:center}
+.sidebar .institution-logos a{width:64px;height:56px;overflow:visible!important}
+.sidebar .institution-logos img{width:auto;height:100%;max-width:100%;object-fit:contain}
+.institution-logos-auth{margin:0 auto 14px}
+.institution-logos-auth a{width:52px;height:46px}
+.institutional-footer .institution-logos-footer{grid-column:1/-1;justify-content:flex-start}
+.institution-logos-footer a{width:47px;height:42px}
+.auth-confirm-page{min-height:100svh;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;gap:28px;padding:24px;background:#f8f9fb}
+.auth-confirm-card{width:min(100%,440px);padding:clamp(22px,5vw,38px);border:1px solid #dce4ed;border-radius:16px;background:#fff}
+.auth-confirm-card h1{margin:10px 0 8px;font-size:clamp(26px,5vw,34px);letter-spacing:-.04em}
+.auth-confirm-page .institutional-footer{width:min(100%,1100px);padding-top:18px}
+@media(max-width:620px){.institution-logos{gap:6px}.institution-logos-auth{margin-bottom:12px}.institution-logos-auth a{width:44px;height:40px}.institution-logos-footer a{width:42px;height:38px}.auth-confirm-page{align-content:start;padding:24px 16px}.auth-confirm-card{margin-top:8vh}}
 @media(max-width:620px){
   .gradebook-controls,.gradebook-assessment{grid-template-columns:1fr}
   .gradebook-controls .button{width:100%}
