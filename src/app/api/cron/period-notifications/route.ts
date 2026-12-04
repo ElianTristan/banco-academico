@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { createServiceRoleClient, hasSupabaseServiceRoleConfig } from "@/lib/supabase/server";
+import { extractDatabaseBackup, logBackupActivity, saveCloudBackup } from "@/lib/backup-recovery/engine";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-type Profile = { id:string; first_name:string|null; last_name:string|null; role:"alumno"|"docente"|"administrador"; is_active:boolean };
+type Profile = { id:string; email:string; first_name:string|null; last_name:string|null; role:"alumno"|"docente"|"administrador"; is_active:boolean };
 type Period = { id:string; name:string; starts_on:string; ends_on:string; is_current:boolean };
 
 export async function GET(request:Request){
@@ -18,7 +19,7 @@ export async function GET(request:Request){
   if(periodError){console.error("Could not read academic periods for scheduled notifications.",periodError);return NextResponse.json({error:"No se pudieron consultar los ciclos escolares."},{status:500});}
   const profiles:Profile[]=[];
   for(let from=0;from<10000;from+=500){
-    const {data,error}=await supabase.from("profiles").select("id,first_name,last_name,role,is_active").eq("is_active",true).order("created_at").range(from,from+499);
+    const {data,error}=await supabase.from("profiles").select("id,email,first_name,last_name,role,is_active").eq("is_active",true).order("created_at").range(from,from+499);
     if(error){console.error("Could not read active notification recipients.",error);return NextResponse.json({error:"No se pudieron consultar las cuentas activas."},{status:500});}
     profiles.push(...(data??[]) as Profile[]);
     if(!data||data.length<500)break;
@@ -45,6 +46,22 @@ export async function GET(request:Request){
         remitente_id:sender.id,remitente_nombre:displayName(sender),remitente_rol:sender.role,
         enlace:homePath(recipient.role),event_key:`period:${period.id}:start:${recipient.id}`,
       });
+    }
+    if(daysUntilEnd===-1){
+      const filename=`CierrePeriodo_${period.id}_${period.ends_on}.zip`;
+      try{
+        const {data:existing}=await supabase.storage.from("institutional-backups").list("",{search:filename,limit:5});
+        if(!existing?.some(file=>file.name===filename)){
+          const archive=await extractDatabaseBackup({id:sender.id,email:sender.email,role:sender.role},{destination:"CLOUD",scope:"FULL"});
+          await saveCloudBackup(filename,archive.zipBuffer);
+          await logBackupActivity(sender.id,"BACKUP_COMPLETED",`Respaldo automático al cierre del periodo ${period.name}`,{filename,destination:"CLOUD",sizeBytes:archive.sizeBytes,overallSha256:archive.overallSha256,periodId:period.id,automatic:true});
+        }
+        for(const administrator of administrators)notices.push({usuario_destino_id:administrator.id,tipo:"respaldo",titulo:"Respaldo de cierre de periodo listo",mensaje:`Se generó una copia institucional de cierre para ${period.name}.`,remitente_id:sender.id,remitente_nombre:displayName(sender),remitente_rol:sender.role,enlace:"/admin/historial-respaldos",event_key:`period:${period.id}:backup:${administrator.id}`});
+      }catch(cause){
+        console.error("Could not create the automatic end-of-period backup.",cause);
+        await logBackupActivity(sender.id,"BACKUP_FAILED",`Falló el respaldo automático al cierre del periodo ${period.name}`,{periodId:period.id,automatic:true,error:cause instanceof Error?cause.message:"Error desconocido"});
+        for(const administrator of administrators)notices.push({usuario_destino_id:administrator.id,tipo:"respaldo",titulo:"Falló el respaldo de cierre de periodo",mensaje:`No se pudo generar la copia automática de ${period.name}. Revisa la bitácora de respaldos.`,remitente_id:sender.id,remitente_nombre:displayName(sender),remitente_rol:sender.role,enlace:"/admin/historial-respaldos",event_key:`period:${period.id}:backup-failed:${administrator.id}`});
+      }
     }
   }
 

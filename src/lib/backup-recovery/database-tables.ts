@@ -183,6 +183,27 @@ export const BACKUP_TABLES: readonly TableDefinition[] = [
     category: "comunidad",
   },
   {
+    name: "chat_conversations",
+    primaryKey: "id",
+    dependencies: ["profiles"],
+    label: "Conversaciones",
+    category: "comunidad",
+  },
+  {
+    name: "chat_participants",
+    primaryKey: ["conversation_id", "user_id"],
+    dependencies: ["chat_conversations", "profiles"],
+    label: "Participantes de conversaciones",
+    category: "comunidad",
+  },
+  {
+    name: "chat_messages",
+    primaryKey: "id",
+    dependencies: ["chat_conversations", "profiles"],
+    label: "Mensajes",
+    category: "comunidad",
+  },
+  {
     name: "advisory_sessions",
     primaryKey: "id",
     dependencies: ["teachers", "subjects"],
@@ -235,6 +256,14 @@ export const BACKUP_TABLES: readonly TableDefinition[] = [
       "details",
     ],
     label: "Bitácora de Actividades",
+    category: "auditoria",
+  },
+  {
+    name: "audit_log",
+    primaryKey: "id",
+    dependencies: ["profiles"],
+    allowedFields: ["id","created_at","actor_id","actor_nombre","actor_rol","accion","modulo","recurso_tipo","recurso_id","antes","despues","ip","user_agent","resultado","mensaje_error"],
+    label: "Bitácora administrativa",
     category: "auditoria",
   },
 ] as const;
