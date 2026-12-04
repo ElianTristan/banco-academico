@@ -95,6 +95,10 @@ export async function createManagedUser(formData: FormData): Promise<AdminAction
     console.error("Cannot invite a managed user: service-role configuration is missing.");
     return { ok: false, error: "El alta requiere configuración administrativa del servidor. Contacta al responsable técnico." };
   }
+  if (!TEMPORARY_PASSWORD) {
+    console.error("Cannot create a managed user: INSTITUTIONAL_TEMPORARY_PASSWORD is missing.");
+    return { ok: false, error: "Falta configurar la contraseña temporal institucional en el servidor." };
+  }
 
   const service = createServiceRoleClient();
   if (parsed.data.role === "alumno") {
@@ -247,6 +251,10 @@ export async function createManagedAdministrator(formData: FormData): Promise<Ad
   if (!hasSupabaseServiceRoleConfig()) {
     console.error("Cannot create an administrator: service-role configuration is missing.");
     return { ok: false, error: "El alta requiere configuración administrativa del servidor." };
+  }
+  if (!TEMPORARY_PASSWORD) {
+    console.error("Cannot create an administrator: INSTITUTIONAL_TEMPORARY_PASSWORD is missing.");
+    return { ok: false, error: "Falta configurar la contraseña temporal institucional en el servidor." };
   }
 
   const service = createServiceRoleClient();

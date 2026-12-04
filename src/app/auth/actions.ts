@@ -287,7 +287,7 @@ export async function requestPasswordReset(formData: FormData) {
   }
 
   const supabase = await createClient();
-  const redirectTo = new URL("/auth/callback", siteUrl);
+  const redirectTo = new URL("/auth/confirm", siteUrl);
   redirectTo.searchParams.set("next", "/recuperar/nueva");
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data, { redirectTo: redirectTo.toString() });
   if (error) {
@@ -295,6 +295,18 @@ export async function requestPasswordReset(formData: FormData) {
     redirect("/recuperar?error=recuperacion");
   }
   redirect("/recuperar?sent=1");
+}
+
+export async function verifyPasswordRecovery(formData: FormData) {
+  const parsed = z.object({ tokenHash: z.string().trim().min(20).max(500) }).safeParse(Object.fromEntries(formData));
+  if (!parsed.success) redirect("/recuperar?error=enlace");
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp({ token_hash: parsed.data.tokenHash, type: "recovery" });
+  if (error) {
+    console.error("Supabase could not verify a password recovery token.", { status: error.status, code: error.code });
+    redirect("/recuperar?error=enlace");
+  }
+  redirect("/recuperar/nueva");
 }
 
 export async function updatePassword(formData: FormData) {

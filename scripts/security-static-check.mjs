@@ -6,7 +6,7 @@ const [
   auth, middleware, portal, actions, base, hardening, loginLookup, authAttempts, accountAuthAttempts, passwordRecoveryUnlock,
   supabaseServer, completeMigration, callback, authForm, registration, newPassword, passwordUpdated, adminActions, managedUserMigration,
   temporaryPasswordMigration,
-  constants,
+  constants, environmentExample, managedUsersWorkspace, recoveryConfirmation,
 ] = await Promise.all([
   read("src/app/auth/actions.ts"), read("src/middleware.ts"), read("src/components/portal.tsx"),
   read("src/app/academic/actions.ts"), read("supabase/migrations/0001_initial_schema.sql"),
@@ -21,7 +21,8 @@ const [
   read("src/app/(auth)/recuperar/actualizada/page.tsx"),
   read("src/app/admin/actions.ts"), read("supabase/migrations/0010_admin_user_lifecycle.sql"),
   read("supabase/migrations/0011_institutional_temporary_password.sql"),
-  read("src/lib/constants.ts"),
+  read("src/lib/constants.ts"), read(".env.example"), read("src/components/admin-users-workspace.tsx"),
+  read("src/app/auth/confirm/page.tsx"),
 ]);
 const checks = [];
 function check(label, assertion) { assertion(); checks.push(label); }
@@ -171,8 +172,9 @@ check("Las claves nuevas cumplen ocho caracteres, clases y carácter especial", 
   assert.match(authForm, /Carácter especial/);
   assert.match(authForm, /checks=\{mode === "register" \|\| mode === "new-password"/);
 });
-check("Contraseña temporal institucional Tec12345! configurada solo en backend seguro y asignada en createUser", () => {
-  assert.match(constants, /TEMPORARY_PASSWORD\s*=\s*"Tec12345!"/);
+check("Contraseña temporal institucional configurada en entorno server-only y asignada en createUser", () => {
+  assert.match(constants, /TEMPORARY_PASSWORD\s*=\s*process\.env\.INSTITUTIONAL_TEMPORARY_PASSWORD/);
+  assert.match(environmentExample, /^INSTITUTIONAL_TEMPORARY_PASSWORD=/m);
   assert.match(adminActions, /import\s*\{\s*TEMPORARY_PASSWORD\s*\}\s*from\s*["']@\/lib\/constants["']/);
   assert.match(auth, /import\s*\{\s*TEMPORARY_PASSWORD\s*\}\s*from\s*["']@\/lib\/constants["']/);
   assert.match(adminActions, /createUser\(\s*\{[\s\S]*?password:\s*TEMPORARY_PASSWORD/);
@@ -180,6 +182,12 @@ check("Contraseña temporal institucional Tec12345! configurada solo en backend 
   assert.doesNotMatch(adminActions, /insert into.*password/i);
   assert.doesNotMatch(temporaryPasswordMigration, /Tec12345!/);
   assert.doesNotMatch(authForm, /TEMPORARY_PASSWORD/);
+  assert.doesNotMatch(managedUsersWorkspace, /Tec12345!/);
+});
+check("La recuperación valida el token solo después de una acción explícita", () => {
+  assert.match(auth, /verifyOtp\(\{ token_hash: parsed\.data\.tokenHash, type: "recovery" \}\)/);
+  assert.match(recoveryConfirmation, /form action=\{verifyPasswordRecovery\}/);
+  assert.doesNotMatch(recoveryConfirmation, /auth\.verifyOtp/);
 });
 check("Restricción en servidor exige cambio obligatorio de contraseña temporal antes de acceder al panel", () => {
   assert.match(middleware, /must_change_password/);

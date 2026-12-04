@@ -70,7 +70,7 @@ export function AdminUsersWorkspace({
       const result = await createManagedUser(formData);
       setMessageIsError(!result.ok);
       setMessage(result.ok
-        ? `Cuenta de ${invitedRole === "alumno" ? "alumno" : "docente"} registrada con la contraseña temporal Tec12345!.`
+        ? `Cuenta de ${invitedRole === "alumno" ? "alumno" : "docente"} registrada. La persona deberá crear una contraseña nueva en su primer ingreso.`
         : result.error);
       if (result.ok) {
         form.reset();
@@ -128,7 +128,7 @@ export function AdminUsersWorkspace({
       <div className="module-toolbar">
         <div>
           <h2>{roleFilter === "all" ? "Registrar alumno o docente" : `Dar de alta ${labels[roleFilter].toLowerCase()}`}</h2>
-          <p className="muted">Se asignará la contraseña temporal Tec12345! para su primer ingreso; se requerirá cambiarla al iniciar sesión.</p>
+          <p className="muted">La cuenta requerirá una contraseña nueva en el primer ingreso. La contraseña temporal se configura solo en el servidor.</p>
         </div>
         <UserPlus size={20} aria-hidden="true"/>
       </div>
