@@ -15,19 +15,24 @@ export async function MaterialSection({role,userId,favoritesOnly=false,mineOnly=
   if(favoritesOnly&&favoriteIds.length){
     const favoriteMaterials=[];
     for(let index=0;index<favoriteIds.length;index+=500){
-      const {data,error}=await supabase.from("materials").select("id,title,description,material_type,status,semester,unit,storage_path,download_count,created_at,created_by,review_note,subject_id").in("id",favoriteIds.slice(index,index+500)).order("created_at",{ascending:false});
+    const {data,error}=await supabase.from("materials").select("id,title,description,material_type,status,semester,unit,storage_path,file_size,download_count,created_at,created_by,review_note,subject_id").in("id",favoriteIds.slice(index,index+500)).order("created_at",{ascending:false});
       if(error){loadError="No se pudieron cargar todos tus materiales favoritos. Intenta actualizar la página.";break;}
       favoriteMaterials.push(...(data??[]));
     }
     items=favoriteMaterials;
   }
-  return <MaterialWorkspace items={items} subjects={subjectsResult.data??[]} favoriteIds={favoriteIds} userId={userId} role={role} favoritesOnly={favoritesOnly} mineOnly={mineOnly} loadError={loadError}/>;
+  const materialIds=items.map(item=>item.id);
+  const authors=materialIds.length?await supabase.rpc("list_visible_material_authors",{target_material_ids:materialIds}):{data:[],error:null};
+  if(authors.error)loadError="No se pudieron cargar los autores de los materiales. Verifica que esté aplicada la migración 0021.";
+  const authorById=new Map((authors.data??[]).map(author=>[author.material_id,author]));
+  const enrichedItems=items.map(item=>({...item,author_name:authorById.get(item.id)?.author_name??"Comunidad académica",author_role:authorById.get(item.id)?.author_role??null}));
+  return <MaterialWorkspace items={enrichedItems} subjects={subjectsResult.data??[]} favoriteIds={favoriteIds} userId={userId} role={role} favoritesOnly={favoritesOnly} mineOnly={mineOnly} loadError={loadError}/>;
 }
 
 async function readAllMaterials(supabase:Awaited<ReturnType<typeof createClient>>,authorId:string|null){
   const rows=[];
   for(let from=0;from<10000;from+=500){
-    let query=supabase.from("materials").select("id,title,description,material_type,status,semester,unit,storage_path,download_count,created_at,created_by,review_note,subject_id").order("created_at",{ascending:false}).range(from,from+499);
+    let query=supabase.from("materials").select("id,title,description,material_type,status,semester,unit,storage_path,file_size,download_count,created_at,created_by,review_note,subject_id").order("created_at",{ascending:false}).range(from,from+499);
     if(authorId)query=query.eq("created_by",authorId);
     const {data,error}=await query;
     if(error)return {data:null,error};

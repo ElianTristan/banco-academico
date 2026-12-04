@@ -288,6 +288,7 @@ export async function publishMaterial(formData: FormData): Promise<ActionResult>
     semester: z.coerce.number().int().min(1).max(20).optional(),
     unit: z.string().trim().max(80).default(""), materialType,
     storagePath: z.string().max(500).optional(),
+    fileSize: z.coerce.number().int().min(0).max(materialUploadLimit).optional().default(0),
   }).safeParse(Object.fromEntries(formData));
   if (!values.success) return { ok: false, error: "Revisa el título, tipo y campos del material." };
   const { supabase, user, role } = await actor();
@@ -297,6 +298,7 @@ export async function publishMaterial(formData: FormData): Promise<ActionResult>
     title: values.data.title, description: values.data.description, subject_id: values.data.subjectId || null,
     group_id: values.data.groupId || null, semester: values.data.semester || null, unit: values.data.unit || null,
     material_type: values.data.materialType, storage_path: values.data.storagePath || null,
+    file_size: values.data.fileSize > 0 ? values.data.fileSize : null,
     status: "Pendiente", created_by: user.id,
   }).select("id").single();
   if (error || !data) return { ok: false, error: "No se pudo enviar el material. Revisa la materia y tus permisos." };
