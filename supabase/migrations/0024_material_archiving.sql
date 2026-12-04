@@ -17,7 +17,7 @@ language sql stable security definer set search_path=public,pg_temp set row_secu
      and coalesce(array_length(target_material_ids,1),0)<=500
      and m.id=any(coalesce(target_material_ids,'{}'::uuid[]))
      and (public.is_admin() or (m.archived_at is null and (m.created_by=auth.uid() or
-       (m.status in ('Aprobado','Verificado') and (m.group_id is null or public.is_enrolled_in(m.group_id) or public.is_teacher_of(m.group_id)))))
+       (m.status in ('Aprobado','Verificado') and (m.group_id is null or public.is_enrolled_in(m.group_id) or public.is_teacher_of(m.group_id))))))
 $$;
 revoke all on function public.list_visible_material_authors(uuid[]) from public,anon;
 grant execute on function public.list_visible_material_authors(uuid[]) to authenticated;
@@ -28,7 +28,7 @@ create policy "authorized users read approved material files" on storage.objects
     select 1 from public.materials m where m.storage_path=name and (
       exists(select 1 from public.profiles active_profile where active_profile.id=auth.uid() and active_profile.is_active=true)
       and (public.is_admin() or (m.archived_at is null and (m.created_by=auth.uid() or
-      (m.status in ('Aprobado','Verificado') and (m.group_id is null or public.is_enrolled_in(m.group_id) or public.is_teacher_of(m.group_id)))))
+      (m.status in ('Aprobado','Verificado') and (m.group_id is null or public.is_enrolled_in(m.group_id) or public.is_teacher_of(m.group_id))))))
     )
   )
 );

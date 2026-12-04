@@ -15,6 +15,7 @@ import { CommandMenu } from "@/components/command-menu";
 import { NotificationBell } from "@/components/notification-bell";
 import { ChatInboxBell } from "@/components/chat-inbox-bell";
 import { LinksWorkspace } from "@/components/links-workspace";
+import { AssistantWidget } from "@/components/assistant-widget";
 import { PortalBreadcrumb } from "@/components/portal-breadcrumb";
 import { SidebarToggle } from "@/components/sidebar-toggle";
 import { ProfileMenu } from "@/components/profile-menu";
@@ -154,12 +155,12 @@ export async function Portal({role,section,query,userId,authSuccess=false,direct
   const groups=admin?await supabase.from("groups").select("id",{count:"exact",head:true}):null;
   const enrolled=role==="alumno"?await supabase.from("enrollments").select("id",{count:"exact",head:true}).eq("student_id",user!.id):null;
   const teacherGroups=role==="docente"?await supabase.from("teacher_groups").select("group_id",{count:"exact",head:true}).eq("teacher_id",user!.id):null;
-  const uploadsQuery=supabase.from("materials").select("id,title,status,created_at,download_count").order("created_at",{ascending:false}).limit(100);
+  const uploadsQuery=supabase.from("materials").select("id,title,status,created_at,download_count").is("archived_at",null).order("created_at",{ascending:false}).limit(100);
   const uploadRows=admin?await uploadsQuery:await uploadsQuery.eq("created_by",user!.id);
   const ownApproved=(uploadRows.data??[]).filter(item=>item.status==="Aprobado"||item.status==="Verificado").length;
   const ownPending=(uploadRows.data??[]).filter(item=>item.status==="Pendiente").length;
-  const globalApproved=admin?await supabase.from("materials").select("id",{count:"exact",head:true}).in("status",["Aprobado","Verificado"]):null;
-  const globalPending=admin?await supabase.from("materials").select("id",{count:"exact",head:true}).eq("status","Pendiente"):null;
+  const globalApproved=admin?await supabase.from("materials").select("id",{count:"exact",head:true}).is("archived_at",null).in("status",["Aprobado","Verificado"]):null;
+  const globalPending=admin?await supabase.from("materials").select("id",{count:"exact",head:true}).is("archived_at",null).eq("status","Pendiente"):null;
   const available=role==="alumno"?await supabase.from("materials").select("id",{count:"exact",head:true}).in("status",["Aprobado","Verificado"]):null;
   const favorites=role==="alumno"?await supabase.from("material_favorites").select("material_id",{count:"exact",head:true}).eq("student_id",user!.id):null;
   const studentInfo=role==="alumno"?await supabase.from("students").select("semester,specialty,career_id").eq("id",user.id).maybeSingle():null;
@@ -237,6 +238,6 @@ export async function Portal({role,section,query,userId,authSuccess=false,direct
         <ScrollReveal className="scroll-reveal"><section className="panel announcements"><div className="table-head"><div><span className="eyebrow">Comunidad</span><h2>Avisos recientes</h2></div><Megaphone size={18}/></div>{posts.error||!posts.data?.length?<div className="empty">No hay avisos publicados.</div>:posts.data.map(post=><article className="notice" key={post.id}><strong>{post.title}</strong><p>{post.body}</p></article>)}</section></ScrollReveal>
       </>}
       <InstitutionalFooter/>
-    </main></div></PageTransition>;
+    </main><AssistantWidget role={role}/></div></PageTransition>;
 }
 function Stat({label,value}:{label:string;value:number|string|undefined|null}){return <div className="stat"><span>{label}</span><strong>{value??"—"}</strong><small>Datos actuales</small></div>}
