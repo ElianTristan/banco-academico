@@ -2,7 +2,10 @@ create table if not exists public.enlaces (
   id uuid primary key default gen_random_uuid(),
   titulo text not null check(length(trim(titulo)) between 3 and 180),
   url text not null check(length(url)<=2048),
-  url_normalizada text generated always as (regexp_replace(lower(trim(url)),'/+$','')) stored,
+  url_normalizada text generated always as (
+    lower(split_part(trim(url),'/',1)) || '//' || lower(split_part(trim(url),'/',3)) ||
+    coalesce(regexp_replace(substring(trim(url) from '^[^:]+://[^/]+(.*)$'),'/+$',''),'')
+  ) stored,
   descripcion text not null default '' check(length(descripcion)<=2000),
   categoria text not null check(categoria in ('libro','foro','articulo','video','otro')),
   materia_id uuid references public.subjects(id) on delete set null,
