@@ -21,10 +21,9 @@ export async function MaterialSection({role,userId,favoritesOnly=false,mineOnly=
     }
     items=favoriteMaterials;
   }
-  const materialIds=items.map(item=>item.id);
-  const authors=materialIds.length?await supabase.rpc("list_visible_material_authors",{target_material_ids:materialIds}):{data:[],error:null};
-  if(authors.error)loadError="No se pudieron cargar los autores de los materiales. Verifica que esté aplicada la migración 0021.";
-  const authorById=new Map((authors.data??[]).map(author=>[author.material_id,author]));
+  const materialIds=items.map(item=>item.id);const authorRows=[];
+  for(let index=0;index<materialIds.length;index+=500){const authors=await supabase.rpc("list_visible_material_authors",{target_material_ids:materialIds.slice(index,index+500)});if(authors.error){loadError="No se pudieron cargar los autores de los materiales. Verifica que esté aplicada la migración 0021.";break;}authorRows.push(...(authors.data??[]));}
+  const authorById=new Map(authorRows.map(author=>[author.material_id,author]));
   const enrichedItems=items.map(item=>({...item,author_name:authorById.get(item.id)?.author_name??"Comunidad académica",author_role:authorById.get(item.id)?.author_role??null}));
   return <MaterialWorkspace items={enrichedItems} subjects={subjectsResult.data??[]} favoriteIds={favoriteIds} userId={userId} role={role} favoritesOnly={favoritesOnly} mineOnly={mineOnly} loadError={loadError}/>;
 }
