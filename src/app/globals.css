@@ -202,6 +202,19 @@ body{background:var(--paper);font-family:Inter,-apple-system,BlinkMacSystemFont,
 /* Campus interface: institutional blue, restrained wine, clear interaction states. */
 :root{
   color-scheme:light;
+  --color-primary:#183B70;
+  --color-primary-deep:#0B1B33;
+  --color-primary-hover:#28548F;
+  --color-accent:#B6535B;
+  --color-success:#247A55;
+  --color-warning:#9A6412;
+  --color-error:#B42332;
+  --color-pending:#526174;
+  --color-canvas:#F2F5FA;
+  --color-surface:#FFFFFF;
+  --color-text:#142742;
+  --color-muted:#526174;
+  --color-border:#DCE4EF;
   --ink:#142742;
   --muted:#6b7a90;
   --line:#dce4ef;
@@ -215,7 +228,7 @@ body{background:var(--paper);font-family:Inter,-apple-system,BlinkMacSystemFont,
   --blue-700:#28548f;
   --blue-100:#e8eef8;
   --wine-700:#743248;
-  --wine-600:#8d3b55;
+  --wine-600:#B6535B;
   --wine-100:#f5e9ed;
   --ease-standard:var(--motion-ease-interaction);
   --duration-fast:var(--motion-duration-fast);
@@ -226,9 +239,9 @@ body{background:var(--paper);font-family:Inter,-apple-system,BlinkMacSystemFont,
 html{background:#f2f5fa;scroll-behavior:smooth}
 body{background:#f2f5fa;color:#142742;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.012em}
 ::selection{background:#d8e5f8;color:#102d55}
-:where(a,button,input,select,textarea,summary):focus-visible{outline:3px solid #a55b72;outline-offset:3px}
-.button{min-height:45px;border-radius:13px;background:linear-gradient(135deg,#214d89,#183b70);box-shadow:0 5px 13px #183b7020;transition:transform 180ms var(--ease-standard),box-shadow 180ms var(--ease-standard),filter 180ms var(--ease-standard)}
-.button:hover{background:linear-gradient(135deg,#285b9d,#214d89);box-shadow:0 9px 20px #183b7030;transform:translateY(-2px)}
+:where(a,button,input,select,textarea,summary):focus-visible{outline:3px solid var(--color-accent);outline-offset:3px}
+.button{min-height:45px;border-radius:13px;background:var(--color-primary);box-shadow:0 2px 8px #183b7018;transition:transform 180ms var(--ease-standard),box-shadow 180ms var(--ease-standard),filter 180ms var(--ease-standard)}
+.button:hover{background:var(--color-primary-hover);box-shadow:0 5px 12px #183b7022;transform:translateY(-1px)}
 .button:active{transform:scale(.975)}
 .button-secondary{border:1px solid #d2dceb;background:#edf2f9;color:#183b70}
 .button-secondary:hover{background:#e2eaf6;color:#102d55}
@@ -269,7 +282,11 @@ body{background:#f2f5fa;color:#142742;font-family:Inter,-apple-system,BlinkMacSy
 @media(prefers-reduced-motion:reduce){.auth-side::after{animation:none}.auth-shell,.auth-support *{scroll-behavior:auto}}
 
 /* Main product frame: layered canvas, grouped collapsible navigation and compact identity. */
-.app-shell{--surface:#fff;--surface-soft:#f5f7fb;--border:#dce4ef;--text:#142742;--subtle:#6b7a90;--radius-surface:20px;grid-template-columns:264px minmax(0,1fr);background:#f2f5fa;color:#142742;transition:background-color 220ms,color 220ms}
+.app-shell{--surface:var(--color-surface);--surface-soft:#F5F7FB;--border:var(--color-border);--text:var(--color-text);--subtle:var(--color-muted);--radius-surface:20px;grid-template-columns:264px minmax(0,1fr);background:var(--color-canvas);color:var(--color-text);transition:background-color 220ms,color 220ms}
+.badge-success,.status-approved{color:var(--color-success)!important;background:#E9F5EF!important;border-color:#BEDFCB!important}
+.badge-warning,.status-pending{color:var(--color-warning)!important;background:#FFF5E3!important;border-color:#EBD5A7!important}
+.badge-error,.status-rejected{color:var(--color-error)!important;background:#FCEBED!important;border-color:#EFC4C9!important}
+.badge-neutral{color:var(--color-pending)!important;background:#EEF1F5!important;border-color:#D7DDE5!important}
 .sidebar{position:sticky;top:0;height:100svh;padding:23px 14px 16px;background:linear-gradient(180deg,#102d55 0%,#10243f 100%);border:0;box-shadow:9px 0 28px #11294a12}
 .sidebar .brand{padding:0 9px 20px;color:white;font-size:14px}
 .sidebar .brand-mark{width:40px;height:40px;border-radius:14px;background:linear-gradient(145deg,#416b9e,#214674);border:1px solid #ffffff40;color:white;box-shadow:0 5px 14px #07162d55}
