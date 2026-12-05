@@ -31,7 +31,7 @@ export function MaterialWorkspace({items,subjects,favoriteIds,role,favoritesOnly
   const [archivedItems,setArchivedItems]=useState<Material[]|null>(null);
   const dialogRef=useRef<HTMLDialogElement>(null);
   const favoriteSet=useMemo(()=>new Set(favoriteIds),[favoriteIds]);
-  const displayedItems=archivedView?(archivedItems??[]):items;
+  const displayedItems=useMemo(()=>archivedView?(archivedItems??[]):items,[archivedView,archivedItems,items]);
   useEffect(()=>{const dialog=dialogRef.current;if(!dialog)return;if(preview&&!dialog.open)dialog.showModal();else if(!preview&&dialog.open)dialog.close();},[preview]);
 
   const visible=useMemo(()=>displayedItems
