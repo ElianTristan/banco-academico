@@ -493,13 +493,79 @@ export async function sendChatMessage(conversationId: string, body: string, atta
   const { supabase, user } = await actor();
   if (!user) return { ok: false, error: "Inicia sesión para enviar mensajes." };
   if (attachment && !attachment.path.startsWith(`${user.id}/${conversationId}/`)) return { ok: false, error: "El archivo no pertenece a esta conversación." };
+  const { data: isParticipant, error: membershipError } = await supabase.rpc("is_chat_participant", {
+    target_conversation: conversationId,
+    target_user: user.id,
+  });
+  if (membershipError) {
+    console.error("Could not verify chat participation before sending a message.", { code: membershipError.code, message: membershipError.message });
+    return { ok: false, error: "No pudimos verificar tu acceso al chat. Cierra y vuelve a abrir la conversación." };
+  }
+  if (isParticipant !== true) return { ok: false, error: "Tu cuenta no forma parte de esta conversación. Abre un chat nuevo con esa persona." };
   const { error } = await supabase.from("chat_messages").insert({
     conversation_id: conversationId, sender_id: user.id, body: message.data,
     attachment_path: attachment?.path ?? null, attachment_name: attachment?.name ?? null,
     attachment_mime: attachment?.mime ?? null, attachment_size: attachment?.size ?? null,
   });
-  if (error) return { ok: false, error: "No se pudo enviar el mensaje. Verifica que seas parte del chat y esté aplicada la migración 0015." };
+  if (error) {
+    console.error("Could not insert a chat message.", { code: error.code, message: error.message });
+    if (error.code === "42501") return { ok: false, error: "La base rechazó el mensaje por permisos. Cierra y vuelve a abrir el chat para actualizar tu acceso." };
+    if (error.code === "23514") return { ok: false, error: "El mensaje no cumple las reglas del chat. Revisa que tenga texto o un archivo permitido." };
+    if (error.code === "42P01" || error.code === "42703" || error.code === "42883") return { ok: false, error: "Falta actualizar la estructura de mensajería en Supabase. Contacta al equipo técnico con el código de error." };
+    return { ok: false, error: "No se pudo enviar el mensaje. Intenta de nuevo; el equipo técnico ya podrá identificar la causa." };
+  }
   revalidatePath("/admin/mensajes"); revalidatePath("/docente/mensajes"); revalidatePath("/alumno/mensajes");
+  return { ok: true };
+}
+
+export async function savePersonalScheduleItem(formData: FormData): Promise<ActionResult> {
+  const parsed = z.object({
+    id: z.string().uuid().optional().or(z.literal("")),
+    title: z.string().trim().min(1).max(120),
+    weekday: z.coerce.number().int().min(1).max(7),
+    startsAt: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    endsAt: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    location: z.string().trim().max(120),
+    notes: z.string().trim().max(500),
+  }).safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { ok: false, error: "Revisa el nombre, día y horario del bloque." };
+  if (parsed.data.endsAt <= parsed.data.startsAt) return { ok: false, error: "La hora de término debe ser posterior a la hora de inicio." };
+  const { supabase, user, role } = await actor();
+  if (!user || !["alumno", "docente"].includes(role ?? "")) return { ok: false, error: "Inicia sesión con una cuenta de alumno o docente para administrar tu horario." };
+  const { id, ...fields } = parsed.data;
+  const values = {
+    user_id: user.id,
+    title: fields.title,
+    weekday: fields.weekday,
+    starts_at: fields.startsAt,
+    ends_at: fields.endsAt,
+    location: fields.location,
+    notes: fields.notes,
+    updated_at: new Date().toISOString(),
+  };
+  const result = id
+    ? await supabase.from("personal_schedule_items").update(values).eq("id", id).eq("user_id", user.id)
+    : await supabase.from("personal_schedule_items").insert(values);
+  if (result.error) {
+    console.error("Could not save a personal schedule item.", { code: result.error.code, message: result.error.message });
+    if (result.error.code === "42P01") return { ok: false, error: "Aplica la nueva migración de horarios personales y vuelve a intentarlo." };
+    return { ok: false, error: "No se pudo guardar el bloque del horario. Intenta de nuevo." };
+  }
+  revalidatePath(role === "docente" ? "/docente/horario" : "/alumno/horario");
+  return { ok: true };
+}
+
+export async function deletePersonalScheduleItem(id: string): Promise<ActionResult> {
+  if (!idValue.safeParse(id).success) return { ok: false, error: "El bloque seleccionado no es válido." };
+  const { supabase, user, role } = await actor();
+  if (!user || !["alumno", "docente"].includes(role ?? "")) return { ok: false, error: "Inicia sesión con una cuenta de alumno o docente para administrar tu horario." };
+  const { error } = await supabase.from("personal_schedule_items").delete().eq("id", id).eq("user_id", user.id);
+  if (error) {
+    console.error("Could not delete a personal schedule item.", { code: error.code, message: error.message });
+    if (error.code === "42P01") return { ok: false, error: "Aplica la nueva migración de horarios personales y vuelve a intentarlo." };
+    return { ok: false, error: "No se pudo eliminar el bloque del horario. Intenta de nuevo." };
+  }
+  revalidatePath(role === "docente" ? "/docente/horario" : "/alumno/horario");
   return { ok: true };
 }
 

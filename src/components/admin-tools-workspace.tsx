@@ -2,7 +2,7 @@ import Link from "next/link";
 import {
   Activity, ArchiveRestore, BookOpen, ClipboardList, FileBarChart2,
   GraduationCap, HardDriveDownload, Library, Megaphone, ScrollText,
-  Settings2, ShieldCheck, Users, UserRound, CalendarDays,
+  ShieldCheck, Users, UserRound, CalendarDays,
 } from "lucide-react";
 
 const groups = [
@@ -45,9 +45,8 @@ const groups = [
     ],
   },
   {
-    title: "Preferencias",
+    title: "Cuenta",
     items: [
-      { label: "Configuración", description: "Información general del entorno.", href: "/admin/configuracion", icon: Settings2 },
       { label: "Perfil", description: "Tus datos y preferencias personales.", href: "/admin/perfil", icon: UserRound },
     ],
   },
