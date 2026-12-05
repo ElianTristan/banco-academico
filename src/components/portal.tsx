@@ -121,8 +121,14 @@ export async function Portal({role,section,query,userId,authSuccess=false,direct
   const directoryOffset=(pageNumber-1)*directoryPageSize;
   const statusFilter:"active"|"inactive"|null=["active","inactive"].includes(directoryStatus??"")?directoryStatus as "active"|"inactive":null;
   const roleFilter:AppRole|"all"=active==="alumnos"?"alumno":active==="docentes"?"docente":["alumno","docente","administrador"].includes(directoryRole??"")?directoryRole as AppRole:"all";
-  const makeDirectoryQuery=(fields="id,first_name,last_name,email,role,is_active,created_at")=>{
-    let query=supabase.from("profiles").select(fields,{count:"exact"}).order("created_at",{ascending:false});
+  const makeDirectoryQuery=()=>{
+    let query=supabase.from("profiles").select("id,first_name,last_name,email,role,is_active,created_at",{count:"exact"}).order("created_at",{ascending:false});
+    if(roleFilter!=="all")query=query.eq("role",roleFilter);
+    if(statusFilter)query=query.eq("is_active",statusFilter==="active");
+    return query;
+  };
+  const makeDirectoryNameQuery=()=>{
+    let query=supabase.from("profiles").select("id",{count:"exact"}).order("created_at",{ascending:false});
     if(roleFilter!=="all")query=query.eq("role",roleFilter);
     if(statusFilter)query=query.eq("is_active",statusFilter==="active");
     return query;
@@ -130,7 +136,7 @@ export async function Portal({role,section,query,userId,authSuccess=false,direct
   const safeUserId=userId&&/^[0-9a-f-]{36}$/i.test(userId)?userId:null;
   const searchingDirectory=admin&&["usuarios","alumnos","docentes"].includes(active??"")&&Boolean(safeQuery);
   const [directoryNameRows,studentMatches,teacherMatches]=await Promise.all([
-    searchingDirectory?makeDirectoryQuery("id").or(`first_name.ilike.%${safeQuery}%,last_name.ilike.%${safeQuery}%,email.ilike.%${safeQuery}%`).limit(500):Promise.resolve(null),
+    searchingDirectory?makeDirectoryNameQuery().or(`first_name.ilike.%${safeQuery}%,last_name.ilike.%${safeQuery}%,email.ilike.%${safeQuery}%`).limit(500):Promise.resolve(null),
     searchingDirectory&&active!=="docentes"?supabase.from("students").select("id").ilike("control_number",`%${safeQuery}%`).limit(100):Promise.resolve(null),
     searchingDirectory&&active!=="alumnos"?supabase.from("teachers").select("id").ilike("employee_number",`%${safeQuery}%`).limit(100):Promise.resolve(null),
   ]);
