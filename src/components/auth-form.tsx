@@ -66,7 +66,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
       ? <p className="form-error auth-attempt-message" role="alert">Intento {attempt} de 3. Verifica tu correo y contraseña.</p>
       : error && <p className="form-error" role="alert">{messages[error] ?? "Ocurrió un problema. Inténtalo de nuevo."}</p>}
     {mode === "reset" && params.get("blocked") === "1" && <p className="form-error auth-attempt-message" role="alert">Intento 3 de 3. Tu acceso ha sido bloqueado temporalmente. Puedes recuperar tu cuenta ahora; el bloqueo se libera automáticamente después de 15 minutos.</p>}
-    {mode === "new-password" && params.get("required") === "1" && <p className="auth-role-note" role="status"><span className="role-note-dot"/>Primer ingreso: por seguridad institucional, debes cambiar la contraseña temporal Tec12345! antes de acceder al panel académico.</p>}
+    {mode === "new-password" && params.get("required") === "1" && <p className="auth-role-note" role="status"><span className="role-note-dot"/>Primer ingreso: por seguridad institucional, debes crear una contraseña nueva antes de acceder al panel académico.</p>}
     {mode === "login" && params.get("registered") && <p className="form-success" role="status">Registro recibido. Revisa tu correo si se requiere confirmar la cuenta; después podrás iniciar sesión.</p>}
     {mode === "login" && params.get("confirmed") && <p className="form-success" role="status">Correo confirmado. Ya puedes iniciar sesión.</p>}
     {params.get("sent") && <p className="form-success" role="status">Si el correo está registrado, recibirás instrucciones para restablecer tu contraseña.</p>}

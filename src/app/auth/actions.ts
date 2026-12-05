@@ -8,6 +8,7 @@ import {
   hasSupabaseServiceRoleConfig,
 } from "@/lib/supabase/server";
 import { TEMPORARY_PASSWORD } from "@/lib/constants";
+import { recordAuditEvent } from "@/lib/audit";
 
 const emailSchema = z.string().trim().email("Escribe un correo válido.");
 const appRoleSchema = z.enum(["alumno", "docente", "administrador"]);
@@ -287,7 +288,7 @@ export async function requestPasswordReset(formData: FormData) {
   }
 
   const supabase = await createClient();
-  const redirectTo = new URL("/auth/callback", siteUrl);
+  const redirectTo = new URL("/auth/confirm", siteUrl);
   redirectTo.searchParams.set("next", "/recuperar/nueva");
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data, { redirectTo: redirectTo.toString() });
   if (error) {
@@ -295,6 +296,18 @@ export async function requestPasswordReset(formData: FormData) {
     redirect("/recuperar?error=recuperacion");
   }
   redirect("/recuperar?sent=1");
+}
+
+export async function verifyPasswordRecovery(formData: FormData) {
+  const parsed = z.object({ tokenHash: z.string().trim().min(20).max(500) }).safeParse(Object.fromEntries(formData));
+  if (!parsed.success) redirect("/recuperar?error=enlace");
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp({ token_hash: parsed.data.tokenHash, type: "recovery" });
+  if (error) {
+    console.error("Supabase could not verify a password recovery token.", { status: error.status, code: error.code });
+    redirect("/recuperar?error=enlace");
+  }
+  redirect("/recuperar/nueva");
 }
 
 export async function updatePassword(formData: FormData) {
@@ -311,6 +324,7 @@ export async function updatePassword(formData: FormData) {
     console.error("Supabase Auth could not update the account password.", { status: error.status, code: error.code });
     redirect("/recuperar/nueva?error=actualizar");
   }
+  await recordAuditEvent({ actorId: user.id, action: "restablecio_contrasena", module: "Autenticación", resourceType: "usuario", resourceId: user.id });
   if (hasSupabaseServiceRoleConfig()) {
     const { error: adminUpdateError } = await createServiceRoleClient().auth.admin.updateUserById(user.id, {
       app_metadata: { must_change_password: false },

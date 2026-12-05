@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient, createPasswordVerificationClient, createServiceRoleClient, hasSupabaseConfig, hasSupabaseServiceRoleConfig } from "@/lib/supabase/server";
 import { TEMPORARY_PASSWORD } from "@/lib/constants";
+import { recordAuditEvent } from "@/lib/audit";
 
 type AdminActionResult = { ok: true } | { ok: false; error: string };
 
@@ -95,6 +96,10 @@ export async function createManagedUser(formData: FormData): Promise<AdminAction
     console.error("Cannot invite a managed user: service-role configuration is missing.");
     return { ok: false, error: "El alta requiere configuración administrativa del servidor. Contacta al responsable técnico." };
   }
+  if (!TEMPORARY_PASSWORD) {
+    console.error("Cannot create a managed user: INSTITUTIONAL_TEMPORARY_PASSWORD is missing.");
+    return { ok: false, error: "Falta configurar la contraseña temporal institucional en el servidor." };
+  }
 
   const service = createServiceRoleClient();
   if (parsed.data.role === "alumno") {
@@ -166,7 +171,21 @@ export async function createManagedUser(formData: FormData): Promise<AdminAction
   revalidatePath("/admin/usuarios");
   revalidatePath("/admin/alumnos");
   revalidatePath("/admin/docentes");
+  await recordAuditEvent({ actorId: administrator.actorId, action: "creo_usuario", module: "Usuarios", resourceType: "usuario", resourceId: createdUser.id, after: { rol: parsed.data.role, activo: true } });
   return { ok: true };
+}
+
+export async function getManagedUserLastAccess(userId: string) {
+  if (!z.string().uuid().safeParse(userId).success) return { ok: false as const, error: "La cuenta seleccionada no es válida." };
+  const administrator = await getActiveAdministrator();
+  if ("ok" in administrator) return { ok: false as const, error: administrator.ok ? "No se pudo verificar la cuenta administradora." : administrator.error };
+  if (!hasSupabaseServiceRoleConfig()) return { ok: false as const, error: "La consulta requiere configuración administrativa del servidor." };
+  const { data, error } = await createServiceRoleClient().auth.admin.getUserById(userId);
+  if (error) {
+    console.error("Could not read the last sign-in time for a managed account.", error);
+    return { ok: false as const, error: "No se pudo consultar el último acceso." };
+  }
+  return { ok: true as const, lastAccess: data.user.last_sign_in_at ?? null };
 }
 
 export async function updateManagedUser(formData: FormData): Promise<AdminActionResult> {
@@ -223,6 +242,7 @@ export async function updateManagedUser(formData: FormData): Promise<AdminAction
   }
 
   for (const path of ["/admin/usuarios", "/admin/alumnos", "/admin/docentes"]) revalidatePath(path);
+  await recordAuditEvent({ actorId: administrator.actorId, action: "edito_usuario", module: "Usuarios", resourceType: "usuario", resourceId: parsed.data.userId, before: { rol: targetProfile.role }, after: { rol: parsed.data.role } });
   return { ok: true };
 }
 
@@ -247,6 +267,10 @@ export async function createManagedAdministrator(formData: FormData): Promise<Ad
   if (!hasSupabaseServiceRoleConfig()) {
     console.error("Cannot create an administrator: service-role configuration is missing.");
     return { ok: false, error: "El alta requiere configuración administrativa del servidor." };
+  }
+  if (!TEMPORARY_PASSWORD) {
+    console.error("Cannot create an administrator: INSTITUTIONAL_TEMPORARY_PASSWORD is missing.");
+    return { ok: false, error: "Falta configurar la contraseña temporal institucional en el servidor." };
   }
 
   const service = createServiceRoleClient();
@@ -435,6 +459,7 @@ async function deactivateManagedUserRecord(userId: string, allowAdministrator: b
   revalidatePath("/admin/administradores");
   revalidatePath("/admin/alumnos");
   revalidatePath("/admin/docentes");
+  await recordAuditEvent({ actorId: administrator.actorId, action: "desactivo_usuario", module: "Usuarios", resourceType: "usuario", resourceId: userId, before: { rol: target.role, activo: true }, after: { rol: target.role, activo: false } });
   return { ok: true };
 }
 
@@ -496,6 +521,7 @@ async function reactivateManagedUserRecord(userId: string, allowAdministrator: b
   revalidatePath("/admin/administradores");
   revalidatePath("/admin/alumnos");
   revalidatePath("/admin/docentes");
+  await recordAuditEvent({ actorId: administrator.actorId, action: "reactivo_usuario", module: "Usuarios", resourceType: "usuario", resourceId: userId, before: { rol: target.role, activo: false }, after: { rol: target.role, activo: true } });
   return { ok: true };
 }
 

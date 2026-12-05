@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/period-notifications",
+      "schedule": "0 15 * * *"
+    }
+  ]
+}

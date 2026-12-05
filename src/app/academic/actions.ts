@@ -1,12 +1,21 @@
 "use server";
 
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
+import { createClient,createServiceRoleClient,hasSupabaseServiceRoleConfig } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
+import { recordAuditEvent } from "@/lib/audit";
 
 type ActionResult = { ok: true; data?: { url?: string; conversationId?: string } } | { ok: false; error: string };
 const materialType = z.enum(["Apuntes", "Guía", "Ejercicios", "Presentación", "Práctica", "Lectura", "Resumen", "Otro"]);
 const idValue = z.string().uuid();
+const materialUploadLimit = 25 * 1024 * 1024;
+const materialMimeTypes = new Set([
+  "application/pdf", "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/plain",
+]);
+const materialExtensions = new Set(["pdf", "doc", "docx", "ppt", "pptx", "xls", "xlsx", "txt"]);
 
 async function actor() {
   const supabase = await createClient();
@@ -279,6 +288,7 @@ export async function publishMaterial(formData: FormData): Promise<ActionResult>
     semester: z.coerce.number().int().min(1).max(20).optional(),
     unit: z.string().trim().max(80).default(""), materialType,
     storagePath: z.string().max(500).optional(),
+    fileSize: z.coerce.number().int().min(0).max(materialUploadLimit).optional().default(0),
   }).safeParse(Object.fromEntries(formData));
   if (!values.success) return { ok: false, error: "Revisa el título, tipo y campos del material." };
   const { supabase, user, role } = await actor();
@@ -288,11 +298,36 @@ export async function publishMaterial(formData: FormData): Promise<ActionResult>
     title: values.data.title, description: values.data.description, subject_id: values.data.subjectId || null,
     group_id: values.data.groupId || null, semester: values.data.semester || null, unit: values.data.unit || null,
     material_type: values.data.materialType, storage_path: values.data.storagePath || null,
+    file_size: values.data.fileSize > 0 ? values.data.fileSize : null,
     status: "Pendiente", created_by: user.id,
   }).select("id").single();
   if (error || !data) return { ok: false, error: "No se pudo enviar el material. Revisa la materia y tus permisos." };
   await supabase.from("activity_logs").insert({ user_id: user.id, action: "Publicó material para revisión", module: "Biblioteca", record_id: data.id, description: values.data.title });
+  await recordAuditEvent({ actorId: user.id, action: "subio_material", module: "Biblioteca", resourceType: "material", resourceId: data.id, after: { titulo: values.data.title, estado: "Pendiente" } });
+  for (const path of ["/admin", "/admin/materiales", "/docente/materiales", "/docente/subir", "/docente/mis-materiales", "/alumno/explorar", "/alumno/subir", "/alumno/mis-materiales"]) revalidatePath(path);
   return { ok: true };
+}
+
+export async function createMaterialUploadUrl(fileName: string, mimeType: string, fileSize: number) {
+  const safeName = z.string().trim().min(1).max(255).safeParse(fileName);
+  const parsedMime = z.string().trim().max(150).safeParse(mimeType);
+  const parsedSize = z.number().int().positive().max(materialUploadLimit).safeParse(fileSize);
+  const extension = safeName.success ? safeName.data.split(".").pop()?.toLowerCase() ?? "" : "";
+  if (!safeName.success || !parsedMime.success || !parsedSize.success || !materialExtensions.has(extension) || (parsedMime.data && !materialMimeTypes.has(parsedMime.data))) {
+    return { ok: false as const, error: "El archivo debe ser PDF, Word, PowerPoint, Excel o texto y pesar máximo 25 MiB." };
+  }
+  const { supabase, user, role } = await actor();
+  if (!user || !["alumno", "docente"].includes(role ?? "")) {
+    return { ok: false as const, error: "Inicia sesión con una cuenta académica activa para subir material." };
+  }
+  const cleanName = safeName.data.normalize("NFKD").replace(/[^a-zA-Z0-9._-]/g, "-").slice(-100);
+  const path = `${user.id}/${crypto.randomUUID()}/${cleanName}`;
+  const { data, error } = await supabase.storage.from("academic-materials").createSignedUploadUrl(path, { upsert: false });
+  if (error || !data?.token) {
+    console.error("Could not create a signed academic material upload URL.", { code: error?.name, status: (error as { statusCode?: string } | null)?.statusCode });
+    return { ok: false as const, error: "No se pudo preparar la carga. Revisa tu conexión y vuelve a intentarlo." };
+  }
+  return { ok: true as const, data: { path: data.path, token: data.token } };
 }
 
 export async function reviewMaterial(materialId: string, status: "Aprobado" | "Rechazado", note = ""): Promise<ActionResult> {
@@ -302,8 +337,16 @@ export async function reviewMaterial(materialId: string, status: "Aprobado" | "R
   const { error } = await supabase.from("materials").update({ status, reviewed_by: user.id, reviewed_at: new Date().toISOString(), review_note: note.slice(0, 1000) }).eq("id", materialId);
   if (error) return { ok: false, error: "No se pudo guardar la revisión." };
   await supabase.from("activity_logs").insert({ user_id: user.id, action: status === "Aprobado" ? "Aprobó material" : "Rechazó material", module: "Biblioteca", record_id: materialId, description: note.slice(0, 1000) || status });
+  await recordAuditEvent({ actorId: user.id, action: status === "Aprobado" ? "aprobo_material" : "rechazo_material", module: "Biblioteca", resourceType: "material", resourceId: materialId, after: { estado: status, nota: note.slice(0, 1000) } });
+  for (const path of ["/admin", "/admin/materiales", "/docente/materiales", "/docente/mis-materiales", "/alumno/explorar", "/alumno/favoritos"]) revalidatePath(path);
   return { ok: true };
 }
+
+export async function archiveMaterial(materialId:string):Promise<ActionResult>{if(!idValue.safeParse(materialId).success)return {ok:false,error:"Material inválido."};const {user,role}=await actor();if(!user||role!=="administrador")return {ok:false,error:"Solo administración puede archivar materiales."};if(!hasSupabaseServiceRoleConfig())return {ok:false,error:"Falta la configuración administrativa del servidor."};const service=createServiceRoleClient();const {data,error}=await service.from("materials").update({archived_at:new Date().toISOString()}).eq("id",materialId).select("id,title").maybeSingle();if(error||!data)return {ok:false,error:"No se pudo archivar el material. Verifica que esté aplicada la migración 0024."};await recordAuditEvent({actorId:user.id,action:"archivo_material",module:"Biblioteca",resourceType:"material",resourceId:data.id,after:{titulo:data.title,archived:true}});for(const path of ["/admin/materiales","/alumno/explorar","/docente/materiales","/alumno/mis-materiales","/docente/mis-materiales"])revalidatePath(path);return {ok:true};}
+
+export async function restoreMaterial(materialId:string):Promise<ActionResult>{if(!idValue.safeParse(materialId).success)return {ok:false,error:"Material inválido."};const {user,role}=await actor();if(!user||role!=="administrador")return {ok:false,error:"Solo administración puede restaurar materiales."};if(!hasSupabaseServiceRoleConfig())return {ok:false,error:"Falta la configuración administrativa del servidor."};const service=createServiceRoleClient();const {data,error}=await service.from("materials").update({archived_at:null}).eq("id",materialId).select("id,title").maybeSingle();if(error||!data)return {ok:false,error:"No se pudo restaurar el material."};await recordAuditEvent({actorId:user.id,action:"restauro_material",module:"Biblioteca",resourceType:"material",resourceId:data.id,after:{titulo:data.title,archived:false}});for(const path of ["/admin/materiales","/alumno/explorar","/docente/materiales","/alumno/mis-materiales","/docente/mis-materiales"])revalidatePath(path);return {ok:true};}
+
+export async function listArchivedMaterials(){const {supabase,user,role}=await actor();if(!user||role!=="administrador")return {ok:false as const,error:"Solo administración puede consultar materiales archivados.",items:[]};const items=[];for(let offset=0;offset<10000;offset+=500){const {data,error}=await supabase.from("materials").select("id,title,description,material_type,status,semester,unit,storage_path,file_size,download_count,created_at,created_by,review_note,subject_id,archived_at").not("archived_at","is",null).order("archived_at",{ascending:false}).range(offset,offset+499);if(error)return {ok:false as const,error:"No se pudieron cargar los materiales archivados.",items:[]};items.push(...(data??[]));if(!data||data.length<500)break;}const authorMap=new Map<string,{author_name:string;author_role:string}>();for(let index=0;index<items.length;index+=500){const {data}=await supabase.rpc("list_visible_material_authors",{target_material_ids:items.slice(index,index+500).map(item=>item.id)});for(const author of data??[])authorMap.set(author.material_id,{author_name:author.author_name,author_role:author.author_role});}return {ok:true as const,items:items.map(item=>({...item,author_name:authorMap.get(item.id)?.author_name??"Comunidad académica",author_role:authorMap.get(item.id)?.author_role??null}))};}
 
 export async function toggleFavorite(materialId: string, isFavorite: boolean): Promise<ActionResult> {
   if (!idValue.safeParse(materialId).success) return { ok: false, error: "Material inválido." };

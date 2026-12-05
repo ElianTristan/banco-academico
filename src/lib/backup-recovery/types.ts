@@ -113,9 +113,7 @@ export interface VerificationReport {
   integritySummary: string;
 }
 
-export interface RestoreExecutionResult {
-  ok: boolean;
-  error?: string;
+type RestoreExecutionMetadata = {
   operationId?: string;
   preRestoreBackupFilename?: string;
   preRestoreBackupSize?: string;
@@ -124,7 +122,11 @@ export interface RestoreExecutionResult {
   restoredRecordsCount?: number;
   verificationReport?: VerificationReport;
   durationMs?: number;
-}
+};
+
+export type RestoreExecutionResult =
+  | ({ ok: true; error?: never } & RestoreExecutionMetadata)
+  | ({ ok: false; error: string } & RestoreExecutionMetadata);
 
 export interface CloudBackupInfo {
   name: string;

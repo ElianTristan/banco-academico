@@ -4,7 +4,7 @@ import { useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Pencil, Trash2, UserPlus, UserRoundX } from "lucide-react";
-import { createManagedUser, deactivateManagedUser, reactivateManagedUser, updateManagedUser } from "@/app/admin/actions";
+import { createManagedUser, deactivateManagedUser, getManagedUserLastAccess, reactivateManagedUser, updateManagedUser } from "@/app/admin/actions";
 
 type ManagedAccount = {
   id: string;
@@ -39,12 +39,22 @@ export function AdminUsersWorkspace({
   loadError,
   roleFilter,
   currentUserId,
+  selectedRoleFilter,
+  directoryPage,
+  directoryPageCount,
+  directoryStatus,
+  totalCount,
 }: {
   users: ManagedAccount[];
   query: string;
   loadError: string | null;
   roleFilter: RoleFilter;
   currentUserId: string;
+  selectedRoleFilter: RoleFilter;
+  directoryPage: number;
+  directoryPageCount: number;
+  directoryStatus: "all" | "active" | "inactive";
+  totalCount: number;
 }) {
   const router = useRouter();
   const [selectedRole, setSelectedRole] = useState<Exclude<RoleFilter, "all">>(roleFilter === "docente" ? "docente" : "alumno");
@@ -52,11 +62,22 @@ export function AdminUsersWorkspace({
   const [messageIsError, setMessageIsError] = useState(false);
   const [mode, setMode] = useState<"add" | "edit" | "delete">("add");
   const [editing, setEditing] = useState<ManagedAccount | null>(null);
+  const [selectedAccount, setSelectedAccount] = useState<ManagedAccount | null>(null);
+  const [lastAccess, setLastAccess] = useState<string | null | undefined>(undefined);
   const [editingRole, setEditingRole] = useState<"alumno" | "docente">("alumno");
   const [busy, startTransition] = useTransition();
   const sectionPath = sectionForRole[roleFilter];
-  const activeCount = users.filter((account) => account.is_active).length;
   const invitedRole: Exclude<RoleFilter, "all"> = roleFilter === "all" ? selectedRole : roleFilter;
+
+  function showDetails(account: ManagedAccount) {
+    setSelectedAccount(account);
+    setLastAccess(undefined);
+    startTransition(async () => {
+      const result = await getManagedUserLastAccess(account.id);
+      setLastAccess(result.ok ? result.lastAccess : null);
+      if (!result.ok) { setMessageIsError(true); setMessage(result.error); }
+    });
+  }
 
   function createAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -70,7 +91,7 @@ export function AdminUsersWorkspace({
       const result = await createManagedUser(formData);
       setMessageIsError(!result.ok);
       setMessage(result.ok
-        ? `Cuenta de ${invitedRole === "alumno" ? "alumno" : "docente"} registrada con la contraseña temporal Tec12345!.`
+        ? `Cuenta de ${invitedRole === "alumno" ? "alumno" : "docente"} registrada. La persona deberá crear una contraseña nueva en su primer ingreso.`
         : result.error);
       if (result.ok) {
         form.reset();
@@ -128,7 +149,7 @@ export function AdminUsersWorkspace({
       <div className="module-toolbar">
         <div>
           <h2>{roleFilter === "all" ? "Registrar alumno o docente" : `Dar de alta ${labels[roleFilter].toLowerCase()}`}</h2>
-          <p className="muted">Se asignará la contraseña temporal Tec12345! para su primer ingreso; se requerirá cambiarla al iniciar sesión.</p>
+          <p className="muted">La cuenta requerirá una contraseña nueva en el primer ingreso. La contraseña temporal se configura solo en el servidor.</p>
         </div>
         <UserPlus size={20} aria-hidden="true"/>
       </div>
@@ -165,12 +186,13 @@ export function AdminUsersWorkspace({
     <section className="panel admin-directory">
       <div className="module-toolbar">
         <div><h2>{roleFilter === "all" ? "Directorio institucional" : `Cuentas de ${labels[roleFilter].toLowerCase()}`}</h2><p className="muted">{mode === "edit" ? "Busca por nombre, correo, matrícula o número de trabajador." : "La baja lógica conserva el historial de préstamos y datos académicos."}</p></div>
-        <span className="pill">{activeCount} activas · {users.length - activeCount} desactivadas</span>
+        <span className="pill">{totalCount} cuentas · página {directoryPage} de {directoryPageCount}</span>
       </div>
       <form className="admin-directory-search" method="get" action={sectionPath}>
         <label htmlFor="admin-users-query">Buscar por nombre, correo o matrícula</label>
-        <div><input id="admin-users-query" name="q" type="search" defaultValue={query} placeholder="Nombre, correo o identificador institucional"/><button className="button" type="submit">Buscar</button>{query && <Link className="retry-link" href={sectionPath}>Limpiar</Link>}</div>
+        <div><input id="admin-users-query" name="q" type="search" defaultValue={query} placeholder="Nombre, correo o identificador institucional"/>{roleFilter==="all"&&<select name="role" aria-label="Filtrar por rol" defaultValue={selectedRoleFilter}><option value="all">Todos los roles</option><option value="alumno">Alumno</option><option value="docente">Docente</option><option value="administrador">Administrador</option></select>}<select name="status" aria-label="Filtrar por estado" defaultValue={directoryStatus}><option value="all">Todos los estados</option><option value="active">Activas</option><option value="inactive">Desactivadas</option></select><button className="button" type="submit">Buscar</button>{(query||directoryStatus!=="all"||selectedRoleFilter!=="all")&&<Link className="retry-link" href={sectionPath}>Limpiar filtros</Link>}</div>
       </form>
+      {selectedAccount&&<section className="admin-account-detail" aria-labelledby="admin-account-detail-title"><div><h3 id="admin-account-detail-title">{[selectedAccount.first_name,selectedAccount.last_name].filter(Boolean).join(" ")||"Detalle de cuenta"}</h3><button type="button" className="admin-detail-close" onClick={()=>setSelectedAccount(null)}>Cerrar detalle</button></div><dl><div><dt>Correo</dt><dd>{selectedAccount.email}</dd></div><div><dt>Rol</dt><dd>{labels[selectedAccount.role as Exclude<RoleFilter,"all">]??selectedAccount.role}</dd></div><div><dt>Estado</dt><dd>{selectedAccount.is_active?"Activa":"Desactivada"}</dd></div><div><dt>Número institucional</dt><dd>{selectedAccount.role==="alumno"?selectedAccount.control_number:selectedAccount.employee_number||"—"}</dd></div><div><dt>Alta</dt><dd>{new Date(selectedAccount.created_at).toLocaleDateString("es-MX")}</dd></div><div><dt>Último acceso</dt><dd>{lastAccess===undefined?"Consultando…":lastAccess?new Date(lastAccess).toLocaleString("es-MX"):"Sin acceso registrado o no disponible"}</dd></div></dl></section>}
       {loadError
         ? <div className="empty" role="alert"><p>No se pudo cargar el directorio.</p><Link className="retry-link" href={sectionPath}>Intentar de nuevo</Link></div>
         : !users.length
@@ -182,11 +204,14 @@ export function AdminUsersWorkspace({
             <span className={`admin-account-status${account.is_active ? " is-active" : ""}`}>{account.is_active ? "Activa" : "Desactivada"}</span>
             <span className="admin-account-identifier">{account.role === "alumno" ? account.control_number : account.employee_number}</span>
             <time dateTime={account.created_at}>{new Date(account.created_at).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })}</time>
+            <button className="button button-secondary admin-deactivate-button" type="button" onClick={()=>showDetails(account)}>Ver detalle</button>
             {mode === "edit" && account.is_active && ["alumno", "docente"].includes(account.role) && <button className="button button-secondary admin-deactivate-button" type="button" disabled={busy} onClick={() => { setEditing(account); setEditingRole(account.role === "docente" ? "docente" : "alumno"); setMessage(""); }}><Pencil size={14}/>Editar</button>}
             {mode === "delete" && account.is_active && account.id !== currentUserId && <button className="button button-secondary admin-deactivate-button" type="button" disabled={busy} onClick={() => deactivateAccount(account)}><UserRoundX size={14}/>Dar de baja</button>}
             {mode === "delete" && !account.is_active && <button className="button button-secondary admin-deactivate-button" type="button" disabled={busy} onClick={() => reactivateAccount(account)}>Reactivar</button>}
           </article>)}</div>}
-      <p className="admin-directory-foot">{users.length === 100 ? "Se muestran hasta 100 cuentas. Afina la búsqueda para encontrar una cuenta específica." : `${users.length} ${users.length === 1 ? "cuenta" : "cuentas"} encontradas`}</p>
+      <div className="admin-directory-pagination"><span>Mostrando {users.length} de {totalCount}</span><nav aria-label="Paginación del directorio"><Link aria-disabled={directoryPage<=1} href={directoryHref(sectionPath,query,selectedRoleFilter,directoryStatus,Math.max(1,directoryPage-1))}>Anterior</Link><span aria-current="page">{directoryPage} / {directoryPageCount}</span><Link aria-disabled={directoryPage>=directoryPageCount} href={directoryHref(sectionPath,query,selectedRoleFilter,directoryStatus,Math.min(directoryPageCount,directoryPage+1))}>Siguiente</Link></nav></div>
     </section>
   </div>;
 }
+
+function directoryHref(path:string,query:string,role:RoleFilter,status:"all"|"active"|"inactive",page:number){const params=new URLSearchParams();if(query)params.set("q",query);if(role!=="all")params.set("role",role);if(status!=="all")params.set("status",status);params.set("page",String(page));return `${path}?${params.toString()}`;}
