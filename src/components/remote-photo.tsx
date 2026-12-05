@@ -1,8 +1,7 @@
-import type { ImgHTMLAttributes } from "react";
-import Image from "next/image";
+import Image, { type ImageProps } from "next/image";
 import { unsplashLoader } from "@/lib/visual-assets";
 
-type RemotePhotoProps = Omit<ImgHTMLAttributes<HTMLImageElement>, "sizes" | "priority"> & {
+type RemotePhotoProps = Omit<ImageProps, "src" | "loader" | "sizes" | "priority" | "fill" | "loading"> & {
   src: string;
   sizes?: string;
   priority?: boolean;
