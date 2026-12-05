@@ -571,9 +571,7 @@ export async function executeDatabaseRestore(
   const durationMs = Date.now() - startTime;
 
   const verified = verificationReport.overallStatus === "COMPLETADO_EXITOSO" && verificationReport.checksFailed === 0;
-  return {
-    ok: verified,
-    error: verified ? undefined : "La escritura terminó, pero la verificación encontró problemas. Los cambios pueden ser parciales; revisa el informe y el respaldo preventivo antes de continuar.",
+  const restoreMetadata = {
     operationId: manifest.backup_id,
     preRestoreBackupFilename: preRestoreFilename,
     preRestoreBackupSize: preRestoreSize,
@@ -583,6 +581,13 @@ export async function executeDatabaseRestore(
     verificationReport,
     durationMs,
   };
+  return verified
+    ? { ok: true, ...restoreMetadata }
+    : {
+        ok: false,
+        error: "La escritura terminó, pero la verificación encontró problemas. Los cambios pueden ser parciales; revisa el informe y el respaldo preventivo antes de continuar.",
+        ...restoreMetadata,
+      };
 }
 
 /**
