@@ -9,5 +9,6 @@ type RemotePhotoProps = Omit<ImageProps, "src" | "loader" | "sizes" | "priority"
 
 export function RemotePhoto({ src, alt, priority, ...props }: RemotePhotoProps) {
   const { sizes, ...imageProps } = props;
-  return <Image {...imageProps} loader={unsplashLoader} src={src} alt={alt ?? ""} sizes={sizes ?? "100vw"} fill priority={priority} loading={priority ? undefined : "lazy"} />;
+  const optimizedSrc = unsplashLoader({ src, width: 1920, quality: 75 });
+  return <Image {...imageProps} src={optimizedSrc} alt={alt ?? ""} sizes={sizes ?? "100vw"} fill priority={priority} loading={priority ? undefined : "lazy"} unoptimized />;
 }
