@@ -9,7 +9,7 @@ export async function MaterialSection({role,userId,favoritesOnly=false,mineOnly=
     supabase.from("subjects").select("id,name,code").eq("active",true).order("name"),
     role==="alumno"?readAllFavorites(supabase,userId):Promise.resolve({data:[],error:null}),
   ]);
-  const favoriteIds=favoritesResult.data??[];
+  const favoriteIds=(favoritesResult.data??[]).map(favorite=>favorite.material_id);
   let items=materialsResult.data??[];
   let loadError=materialsResult.error||subjectsResult.error||favoritesResult.error?"No pudimos cargar todos los materiales. Intenta actualizar la página.":null;
   if(favoritesOnly&&favoriteIds.length){
