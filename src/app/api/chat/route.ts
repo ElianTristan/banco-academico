@@ -40,7 +40,7 @@ export async function POST(request:Request){
   if(!allowed)return NextResponse.json({error:"Alcanzaste el límite diario de 20 consultas. Intenta de nuevo mañana."},{status:429});
   const role=profile.role;const enabled=toolsFor(role);
   return new Response(new ReadableStream({start(controller){const encoder=new TextEncoder();const emit=(value:unknown)=>controller.enqueue(encoder.encode(`data: ${JSON.stringify(value)}\n\n`));void (async()=>{
-    let usedTools:string[]=[];
+    const usedTools:string[]=[];
     try{
       emit({type:"status",message:"Buscando una respuesta…"});
       const plan=await planWithProvider(safeMessage,role,enabled);

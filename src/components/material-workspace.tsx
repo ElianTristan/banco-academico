@@ -10,12 +10,12 @@ import { unsplashLoader, visualAssets } from "@/lib/visual-assets";
 
 type Material = { id:string; title:string; description:string; material_type:string; status:string; semester:number|null; unit:string|null; storage_path:string|null; file_size:number|null; download_count:number; created_at:string; created_by:string; review_note:string|null; subject_id:string|null; author_name?:string; author_role?:string|null; archived_at:string|null };
 type Subject = { id:string; name:string; code:string };
-type Props = { items:Material[]; subjects:Subject[]; favoriteIds:string[]; userId:string; role:"alumno"|"docente"|"administrador"; favoritesOnly?:boolean; mineOnly?:boolean; loadError?:string|null };
+type Props = { items:Material[]; subjects:Subject[]; favoriteIds:string[]; role:"alumno"|"docente"|"administrador"; favoritesOnly?:boolean; mineOnly?:boolean; loadError?:string|null };
 const materialTypes = ["Apuntes","Guía","Ejercicios","Presentación","Práctica","Lectura","Resumen","Otro"];
 const acceptedTypes = ["application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-powerpoint","application/vnd.openxmlformats-officedocument.presentationml.presentation","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","text/plain"];
 const maxUploadSize = 25 * 1024 * 1024;
 
-export function MaterialWorkspace({items,subjects,favoriteIds,userId,role,favoritesOnly=false,mineOnly=false,loadError}:Props){
+export function MaterialWorkspace({items,subjects,favoriteIds,role,favoritesOnly=false,mineOnly=false,loadError}:Props){
   const router=useRouter();
   const [query,setQuery]=useState("");
   const [status,setStatus]=useState("");
@@ -30,13 +30,13 @@ export function MaterialWorkspace({items,subjects,favoriteIds,userId,role,favori
   const [archivedView,setArchivedView]=useState(false);
   const [archivedItems,setArchivedItems]=useState<Material[]|null>(null);
   const dialogRef=useRef<HTMLDialogElement>(null);
-  const favoriteSet=new Set(favoriteIds);
+  const favoriteSet=useMemo(()=>new Set(favoriteIds),[favoriteIds]);
   const displayedItems=archivedView?(archivedItems??[]):items;
   useEffect(()=>{const dialog=dialogRef.current;if(!dialog)return;if(preview&&!dialog.open)dialog.showModal();else if(!preview&&dialog.open)dialog.close();},[preview]);
 
   const visible=useMemo(()=>displayedItems
     .filter(m=>(!favoritesOnly||favoriteSet.has(m.id))&&(!status||m.status===status)&&(!kind||m.material_type===kind)&&(!subjectId||m.subject_id===subjectId)&&(!semester||String(m.semester??"")===semester)&&(!query||`${m.title} ${m.description} ${m.unit??""}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())))
-    .sort((a,b)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime()),[displayedItems,favoritesOnly,favoriteIds,status,kind,subjectId,semester,query]);
+    .sort((a,b)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime()),[displayedItems,favoritesOnly,favoriteSet,status,kind,subjectId,semester,query]);
 
   function run(action:()=>Promise<{ok:boolean;error?:string;data?:{url?:string}}>,after?: (result:{ok:boolean;error?:string;data?:{url?:string}})=>void){setMessage("");startTransition(async()=>{const result=await action();if(!result.ok)setMessage(result.error??"No se pudo completar la acción.");else {setMessage("Cambios guardados.");after?.(result);router.refresh();}})}
 
