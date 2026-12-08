@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Camera, Moon, Sun } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { PasswordSecurity } from "@/components/password-security";
 import { saveProfile } from "@/app/academic/actions";
 
 type EnrolledSubject = { id: string; code: string; name: string; specialty: string | null };
@@ -92,5 +93,6 @@ export function ProfileEditor(props: Props) {
       {message && <p className={message.includes("correctamente") ? "form-success" : "form-hint muted"} role="status">{message}</p>}
       <button className="button" disabled={busy}>{busy ? "Guardando…" : "Guardar cambios"}</button>
     </form>
+    <PasswordSecurity/>
   </section>;
 }

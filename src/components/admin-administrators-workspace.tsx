@@ -1,5 +1,7 @@
 "use client";
 
+import { ResetManagedPassword } from "@/components/reset-managed-password";
+
 import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, Pencil, ShieldCheck, UserPlus, UserRoundX } from "lucide-react";
@@ -173,6 +175,7 @@ export function AdminAdministratorsWorkspace({
                       <time dateTime={account.created_at}>
                         {new Date(account.created_at).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })}
                       </time>
+                      {!isCurrent && account.is_active && <ResetManagedPassword userId={account.id}/>}
                       {!isCurrent && account.is_active && (
                         <>
                           <button

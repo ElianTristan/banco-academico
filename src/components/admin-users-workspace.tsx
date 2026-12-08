@@ -1,5 +1,7 @@
 "use client";
 
+import { ResetManagedPassword } from "@/components/reset-managed-password";
+
 import { useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -205,6 +207,7 @@ export function AdminUsersWorkspace({
             <span className="admin-account-identifier">{account.role === "alumno" ? account.control_number : account.employee_number}</span>
             <time dateTime={account.created_at}>{new Date(account.created_at).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })}</time>
             <button className="button button-secondary admin-deactivate-button" type="button" onClick={()=>showDetails(account)}>Ver detalle</button>
+            {account.is_active && account.id !== currentUserId && <ResetManagedPassword userId={account.id}/>}
             {mode === "edit" && account.is_active && ["alumno", "docente"].includes(account.role) && <button className="button button-secondary admin-deactivate-button" type="button" disabled={busy} onClick={() => { setEditing(account); setEditingRole(account.role === "docente" ? "docente" : "alumno"); setMessage(""); }}><Pencil size={14}/>Editar</button>}
             {mode === "delete" && account.is_active && account.id !== currentUserId && <button className="button button-secondary admin-deactivate-button" type="button" disabled={busy} onClick={() => deactivateAccount(account)}><UserRoundX size={14}/>Dar de baja</button>}
             {mode === "delete" && !account.is_active && <button className="button button-secondary admin-deactivate-button" type="button" disabled={busy} onClick={() => reactivateAccount(account)}>Reactivar</button>}

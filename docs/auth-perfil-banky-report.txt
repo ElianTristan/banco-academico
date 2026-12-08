@@ -1,0 +1,134 @@
+Banco Académico (ITSLP) — revisión del 8 de diciembre de 2026
+Rama: codex/fix-auth-perfil-banky. No se hizo push a main.
+
+1. Causas raíz
+Recuperación: requestPasswordReset enviaba error=configuracion cuando faltaba
+NEXT_PUBLIC_SITE_URL o era inválida. AuthForm traducía ese código como un fallo
+general de configuración de autenticación. En Vercel, banco-academico1 carecía de
+NEXT_PUBLIC_SITE_URL; las tres claves de Supabase sí estaban registradas para
+Production y Preview. No se revelaron sus valores ni se comprobó su validez.
+El enlace llegaba a /auth/confirm, que solo aceptaba OTP de la plantilla
+personalizada documentada. Ahora admite también el código PKCE estándar,
+siempre después de pulsar Continuar. Se distingue configuración de sitio,
+configuración de Supabase, enlace inválido y límite de correos. Un correo no
+registrado conserva respuesta neutral para evitar enumerar cuentas.
+
+Altas: TEMPORARY_PASSWORD era cadena vacía si no estaba definida
+INSTITUTIONAL_TEMPORARY_PASSWORD. La variable no figuraba en Vercel. Los guards
+detenían el alta antes de createUser. Se conserva el flujo administrativo
+existente, con service role exclusivamente en servidor, verificación del rol
+y funciones finalize_admin_created_user/finalize_admin_created_administrator.
+Estas funciones dependen de las migraciones existentes 0010/0011 y 0018;
+no se verificó remotamente si están aplicadas. Ahora el valor predeterminado
+es Tec12345!, se marca app_metadata.must_change_password, se detecta además
+el uso de la contraseña genérica al iniciar sesión y se fuerza el cambio.
+Se agrega restablecimiento con reautenticación del administrador y bitácora.
+
+Perfil: solo existían datos personales, foto y apariencia. Se agrega Seguridad
+para los tres roles con contraseña actual, nueva y confirmación; se verifica
+la contraseña actual en un cliente aislado antes de updateUser, se exige
+mínimo de ocho caracteres, coincidencia y contraseña distinta de la genérica.
+El flujo obligatorio ya existente se conserva y se hace explícito el error
+si no se puede limpiar la bandera administrativa.
+
+Banky: había function calling de solo lectura/navegación mediante REST y SSE,
+pero no herramientas de escritura, confirmación ni cambio de carga propia.
+Ahora usa Vercel AI SDK 7.1.1 con proveedores Google/Groq fijados en lockfile.
+Hasta tres ejecuciones de herramientas y 55 segundos por solicitud; streaming,
+estados visibles, validación Zod, rol comprobado en servidor y consultas RLS.
+Herramientas: materias/horarios, carga propia, inscripción/baja propia,
+grupos docentes, material propio, biblioteca/enlaces, navegación a subida y
+Seguridad, búsqueda administrativa de usuarios, bitácora, alta y reset.
+Altas y resets recopilan datos en tarjeta privada: nunca se pasan contraseñas
+ni datos del formulario al modelo. Las escrituras requieren Confirmar/Cancelar,
+una propuesta vinculada al usuario, token con hash, vencimiento de diez minutos
+y consumo atómico. Se registran propuesta, confirmación y resultado sin texto
+del chat ni contraseñas. No se habilitan escrituras si falta la bitácora.
+
+2. Variables de Vercel (proyecto banco-academico1)
+NEXT_PUBLIC_SUPABASE_URL: registrada en Production y Preview; sin cambios.
+NEXT_PUBLIC_SUPABASE_ANON_KEY: registrada en Production y Preview; sin cambios.
+SUPABASE_SERVICE_ROLE_KEY: registrada en Production y Preview; sin cambios.
+NEXT_PUBLIC_SITE_URL: agregada para Production y Preview con el valor
+https://banco-academico1.vercel.app. Redesplegado y verificado en Ready (Fc9K62iRwNqdTdteNx3tFHB4h4ge).
+Ese despliegue conserva el commit a2e855c; no incluye las correcciones nuevas.
+INSTITUTIONAL_TEMPORARY_PASSWORD: ausente; ahora es opcional por el valor
+predeterminado del servidor. El código anterior desplegado todavía la exige.
+GEMINI_API_KEY: ya registrada en Production, falta en Preview.
+GROQ_API_KEY: ya registrada en Production, falta en Preview (respaldo opcional).
+No se inventaron ni copiaron claves. Para usar Banky en Preview se debe añadir
+al menos una clave válida de proveedor en ese entorno.
+La recuperación de Preview apunta al dominio canónico configurado: para PKCE
+se recomienda probar solicitud y apertura en el mismo dominio/navegador;
+los tokens OTP de la plantilla personalizada sirven entre dispositivos.
+
+3. SQL pendiente
+Propuesta en docs/sql/banky-actions-proposed.sql, NO ejecutada.
+Incluye assistant_pending_actions, RLS de propuestas y consumo único, lectura
+de grupos disponibles por carrera/periodo vigente, políticas de inscripción
+propia, trigger que impide reasignar inscripciones y RPC SECURITY INVOKER
+banky_set_own_enrollment, con bloqueo por alumno y detección de cruce de horario.
+Aplicarla amplía la política institucional actual, que reserva las
+inscripciones a administración. Requiere revisión institucional previa.
+Sin ella, las tarjetas de escritura de Banky fallan de forma segura.
+No se alteró el proyecto, esquema, configuración ni variables de Supabase.
+Se conserva el archivo vacío de migración y supabase/.temp preexistentes.
+
+4. Validación y pruebas manuales
+Se ejecutan lint, typecheck, build, las 23 comprobaciones estáticas de seguridad
+y security:agent (roles, argumentos estrictos, UUID, propuestas sin mutación y
+hashes de tokens y lista blanca de navegación). También pasó agent-http-smoke:
+rechazo de Origin ausente/ajeno, confirmación inválida, acceso anónimo al
+asistente y enlace de recuperación sin token. El servidor de prueba se cerró.
+No hay credenciales locales ni cuentas separadas por rol;
+no se hicieron altas, resets, envíos de recuperación ni inscripciones reales.
+
+Después de desplegar la rama y revisar/aplicar el SQL pendiente:
+a) Recuperación: solicitar un enlace con una cuenta de prueba desde el dominio
+canónico; Continuar, cambiar contraseña, iniciar sesión. Revisar límite de
+correos y enlace vencido. Si Supabase no permite /auth/confirm para este dominio,
+registrar la URL permitida manualmente; no se modificó su lista de redirects.
+b) Altas: crear alumno, docente y administrador con cuentas de prueba; verificar
+correo duplicado, permisos y errores. Entrar con la contraseña temporal,
+comprobar bloqueo de acceso a panel y API hasta cambiarla. Desde directorio o
+Administradores restablecer una cuenta confirmando la contraseña del actor;
+revisar must_change_password y bitácora.
+c) Perfil: probar actual incorrecta, nueva corta, genérica, confirmación distinta
+y cambio válido con cada rol, tanto en escritorio/móvil como claro/oscuro.
+d) Banky: alumno consulta materias/carga y confirma una inscripción/baja;
+Cancelar no debe cambiar carga. Repetir el mismo token debe fallar. Otro usuario
+o un rol distinto no debe poder confirmar. Probar cruce de horarios. Docente
+consulta grupos/material y abre subida. Admin busca cuenta, prepara alta/reset,
+completa tarjeta privada y revisa bitácora. Ninguna contraseña debe aparecer en
+respuestas del modelo ni logs. Sin SQL o proveedor, verificar error amigable.
+
+5. Archivos modificados o incorporados
+.env.example
+docs/auth-perfil-banky-report.txt
+docs/recuperacion-de-contrasena.md
+docs/sql/banky-actions-proposed.sql
+package.json
+pnpm-lock.yaml
+scripts/agent-http-smoke.mjs
+scripts/agent-security-check.mjs
+scripts/security-static-check.mjs
+src/app/admin/actions.ts
+src/app/api/chat/confirm/route.ts
+src/app/api/chat/route.ts
+src/app/auth/actions.ts
+src/app/auth/confirm/page.tsx
+src/app/globals.css
+src/components/admin-administrators-workspace.tsx
+src/components/admin-users-workspace.tsx
+src/components/agent-card.tsx
+src/components/assistant-widget.tsx
+src/components/auth-form.tsx
+src/components/password-security.tsx
+src/components/profile-editor.tsx
+src/components/reset-managed-password.tsx
+src/lib/agent/academic-tools.ts
+src/lib/agent/pending-actions.ts
+src/lib/agent/provider.ts
+src/lib/agent/tools/read.ts
+src/lib/agent/types.ts
+src/lib/constants.ts

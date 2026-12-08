@@ -184,8 +184,9 @@ check("Contraseña temporal institucional configurada en entorno server-only y a
   assert.doesNotMatch(authForm, /TEMPORARY_PASSWORD/);
   assert.doesNotMatch(managedUsersWorkspace, /Tec12345!/);
 });
-check("La recuperación valida el token solo después de una acción explícita", () => {
-  assert.match(auth, /verifyOtp\(\{ token_hash: parsed\.data\.tokenHash, type: "recovery" \}\)/);
+check("La recuperación valida OTP y PKCE solo después de una acción explícita", () => {
+  assert.match(auth, /exchangeCodeForSession\(parsed\.data\.code\)/);
+  assert.match(auth, /verifyOtp\(\{ token_hash: parsed\.data\.tokenHash!?, type: "recovery" \}\)/);
   assert.match(recoveryConfirmation, /form action=\{verifyPasswordRecovery\}/);
   assert.doesNotMatch(recoveryConfirmation, /auth\.verifyOtp/);
 });

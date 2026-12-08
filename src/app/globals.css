@@ -1732,3 +1732,5 @@ body{line-height:1.5}
 .personal-schedule-actions{display:flex;flex-wrap:wrap;gap:8px;grid-column:1/-1}
 .personal-schedule-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
 .personal-schedule-list .academic-info-card h4{margin:8px 0}
+
+.assistant-tool-card{border:1px solid var(--border,#cbd5e1);border-radius:12px;padding:12px;margin:8px 0;overflow-wrap:anywhere}.assistant-tool-card input{width:100%;min-width:0}.assistant-card-buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}

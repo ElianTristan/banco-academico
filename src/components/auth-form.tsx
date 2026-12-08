@@ -23,6 +23,9 @@ const messages: Record<string, string> = {
   registro: "No pudimos crear la cuenta. Verifica los datos o intenta iniciar sesión.",
   inactive: "El acceso a esta cuenta fue desactivado por administración. Contacta al área administrativa de tu institución.",
   existente: "Este correo ya tiene una cuenta. Intenta iniciar sesión o recuperar tu contraseña.",
+  sitio: "No se ha configurado el enlace de recuperación de este sitio. Contacta al administrador.",
+  activacion: "Tu contraseña cambió, pero no se pudo completar la activación. Contacta al administrador antes de intentar de nuevo.",
+  limite: "Se alcanzó el límite de correos. Espera unos minutos antes de intentar de nuevo.",
   configuracion: "El servicio de autenticación no está configurado para este entorno. Contacta al administrador.",
   enlace: "El enlace no es válido o venció. Solicita uno nuevo.",
   recuperacion: "No pudimos iniciar la recuperación en este momento. Inténtalo más tarde.",
@@ -103,7 +106,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
     {(mode === "register" || mode === "new-password") && <PasswordField name="confirmPassword" label="Confirmar contraseña" show={show} setShow={setShow} autoComplete="new-password" value={confirmPassword} onChange={setConfirmPassword} />}
     {mode === "login" && <div style={{ textAlign: "right", fontSize: 12, margin: "-5px 0 16px" }}><Link className="text-link" href="/recuperar">¿Olvidaste tu contraseña?</Link></div>}
     <SubmitButton label={{ login: "Iniciar sesión", register: "Crear cuenta", reset: "Enviar enlace", "new-password": "Actualizar contraseña" }[mode]} />
-    <div className="auth-bottom">{mode === "login" ? <>¿No tienes cuenta? <Link className="text-link" href="/registro">Regístrate</Link></> : mode === "register" ? <><Link className="text-link" href="/registro">Elegir tipo de cuenta</Link><span aria-hidden="true"> · </span><Link className="text-link" href="/login">Iniciar sesión</Link></> : mode === "new-password" && params.get("required") === "1" ? <form action={signOut}><button type="submit" className="text-link" style={{ background: "none", border: "none", cursor: "pointer", font: "inherit", padding: 0 }}>Cerrar sesión temporal</button></form> : <Link className="text-link" href="/login">Volver a iniciar sesión</Link>}</div>
+    <div className="auth-bottom">{mode === "login" ? <>¿No tienes cuenta? <Link className="text-link" href="/registro">Regístrate</Link></> : mode === "register" ? <><Link className="text-link" href="/registro">Elegir tipo de cuenta</Link><span aria-hidden="true"> · </span><Link className="text-link" href="/login">Iniciar sesión</Link></> : mode === "new-password" && params.get("required") === "1" ? <button type="submit" formAction={signOut} formNoValidate className="text-link" style={{ background: "none", border: "none", cursor: "pointer", font: "inherit", padding: 0 }}>Cerrar sesión temporal</button> : <Link className="text-link" href="/login">Volver a iniciar sesión</Link>}</div>
   </form>;
 }
 

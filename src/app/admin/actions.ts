@@ -309,6 +309,7 @@ export async function createManagedAdministrator(formData: FormData): Promise<Ad
     return { ok: false, error: "No se pudo completar el alta. Verifica que esté aplicada la migración 0018." };
   }
 
+  await recordAuditEvent({ actorId: administrator.actorId, action: "creo_administrador", module: "Usuarios", resourceType: "usuario", resourceId: createdUser.id });
   revalidatePath("/admin/administradores");
   revalidatePath("/admin/usuarios");
   return { ok: true };
@@ -895,5 +896,26 @@ export async function withdrawStudentFromGroup(enrollmentId: string): Promise<Ad
   revalidatePath("/admin/grupos");
   revalidatePath("/admin/alumnos");
   revalidatePath("/docente/grupos");
+  return { ok: true };
+}
+
+export async function resetManagedUserPassword(formData: FormData): Promise<AdminActionResult> {
+  const parsed = z.object({ userId: z.string().uuid(), currentPassword: z.string().min(1).max(256) }).strict().safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { ok: false, error: "Selecciona una cuenta y confirma tu contraseña actual." };
+  const administrator = await getReauthenticatedAdministrator(parsed.data.currentPassword);
+  if ("ok" in administrator) return administrator;
+  if (parsed.data.userId === administrator.actorId) return { ok: false, error: "Cambia tu propia contraseña desde Perfil." };
+  if (!hasSupabaseServiceRoleConfig()) return { ok: false, error: "Falta SUPABASE_SERVICE_ROLE_KEY en el servidor." };
+  const supabase = await createClient();
+  const { data: target, error: targetError } = await supabase.from("profiles").select("id,is_active").eq("id", parsed.data.userId).maybeSingle();
+  if (targetError || !target?.is_active) return { ok: false, error: "No se encontró una cuenta activa con ese identificador." };
+  const { error } = await createServiceRoleClient().auth.admin.updateUserById(target.id, { password: TEMPORARY_PASSWORD, app_metadata: { must_change_password: true }, user_metadata: { must_change_password: true } });
+  if (error) {
+    console.error("Could not reset managed password.", { code: error.code });
+    return { ok: false, error: "No se pudo restablecer la contraseña. Revisa la configuración de Auth." };
+  }
+  const audited = await recordAuditEvent({ actorId: administrator.actorId, action: "restablecio_contrasena_generica", module: "Usuarios", resourceType: "usuario", resourceId: target.id });
+  revalidatePath("/admin/usuarios"); revalidatePath("/admin/administradores");
+  if (!audited) return { ok: false, error: "La contraseña se restableció, pero no se pudo registrar la bitácora. Contacta al responsable técnico." };
   return { ok: true };
 }

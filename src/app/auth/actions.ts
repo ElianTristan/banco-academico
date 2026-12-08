@@ -5,6 +5,8 @@ import { z } from "zod";
 import {
   createClient,
   createServiceRoleClient,
+  createPasswordVerificationClient,
+  hasSupabaseConfig,
   hasSupabaseServiceRoleConfig,
 } from "@/lib/supabase/server";
 import { TEMPORARY_PASSWORD } from "@/lib/constants";
@@ -237,9 +239,13 @@ export async function signIn(formData: FormData) {
   }
 
   const requiresPasswordChange = Boolean(
-    user.app_metadata?.must_change_password === true || user.user_metadata?.must_change_password === true
+    user.app_metadata?.must_change_password === true || user.user_metadata?.must_change_password === true || parsed.data.password === TEMPORARY_PASSWORD || parsed.data.password === "Tec12345!"
   );
   if (requiresPasswordChange) {
+    if ((parsed.data.password === TEMPORARY_PASSWORD || parsed.data.password === "Tec12345!") && user.app_metadata?.must_change_password !== true) {
+      const { error } = await createServiceRoleClient().auth.admin.updateUserById(user.id, { app_metadata: { must_change_password: true } });
+      if (error) { await supabase.auth.signOut(); redirect("/login?error=auth"); }
+    }
     redirect("/recuperar/nueva?required=1");
   }
 
@@ -254,7 +260,7 @@ export async function signUp(formData: FormData) {
   if (!parsed.success || parsed.data.password !== parsed.data.confirmPassword) redirect("/registro?tipo=alumno&error=datos");
   const { firstName, lastName, email, controlNumber, password } = parsed.data;
   const siteUrl = configuredSiteUrl();
-  if (!siteUrl) {
+  if (!hasSupabaseConfig() || !siteUrl) {
     console.error("Account confirmation URL is unavailable: NEXT_PUBLIC_SITE_URL is missing or invalid for this environment.");
     redirect("/registro?tipo=alumno&error=configuracion");
   }
@@ -282,9 +288,10 @@ export async function requestPasswordReset(formData: FormData) {
   const parsed = emailSchema.safeParse(formData.get("email"));
   if (!parsed.success) redirect("/recuperar?error=correo");
   const siteUrl = configuredSiteUrl();
+  if (!hasSupabaseConfig()) redirect("/recuperar?error=configuracion");
   if (!siteUrl) {
     console.error("Password recovery URL is unavailable: NEXT_PUBLIC_SITE_URL is missing or invalid for this environment.");
-    redirect("/recuperar?error=configuracion");
+    redirect("/recuperar?error=sitio");
   }
 
   const supabase = await createClient();
@@ -293,16 +300,18 @@ export async function requestPasswordReset(formData: FormData) {
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data, { redirectTo: redirectTo.toString() });
   if (error) {
     console.error("Supabase Auth could not start password recovery.", { status: error.status, code: error.code });
-    redirect("/recuperar?error=recuperacion");
+    redirect(error.status === 429 || error.code === "over_email_send_rate_limit" ? "/recuperar?error=limite" : "/recuperar?error=recuperacion");
   }
   redirect("/recuperar?sent=1");
 }
 
 export async function verifyPasswordRecovery(formData: FormData) {
-  const parsed = z.object({ tokenHash: z.string().trim().min(20).max(500) }).safeParse(Object.fromEntries(formData));
+  const parsed = z.object({ tokenHash: z.string().trim().min(20).max(500).optional(), code: z.string().trim().min(10).max(500).optional() }).strict().refine(value => Boolean(value.tokenHash) !== Boolean(value.code)).safeParse(Object.fromEntries(formData));
   if (!parsed.success) redirect("/recuperar?error=enlace");
   const supabase = await createClient();
-  const { error } = await supabase.auth.verifyOtp({ token_hash: parsed.data.tokenHash, type: "recovery" });
+  const { error } = parsed.data.code
+    ? await supabase.auth.exchangeCodeForSession(parsed.data.code)
+    : await supabase.auth.verifyOtp({ token_hash: parsed.data.tokenHash!, type: "recovery" });
   if (error) {
     console.error("Supabase could not verify a password recovery token.", { status: error.status, code: error.code });
     redirect("/recuperar?error=enlace");
@@ -313,12 +322,13 @@ export async function verifyPasswordRecovery(formData: FormData) {
 export async function updatePassword(formData: FormData) {
   const parsed = z.object({ password: passwordSchema, confirmPassword: z.string() }).safeParse(Object.fromEntries(formData));
   if (!parsed.success || parsed.data.password !== parsed.data.confirmPassword) redirect("/recuperar/nueva?error=datos");
-  if (parsed.data.password === TEMPORARY_PASSWORD) {
+  if (parsed.data.password === TEMPORARY_PASSWORD || parsed.data.password === "Tec12345!") {
     redirect("/recuperar/nueva?error=temporal&required=1");
   }
   const supabase = await createClient();
   const { data: { user }, error: userError } = await supabase.auth.getUser();
   if (userError || !user) redirect("/recuperar?error=enlace");
+  if (user.app_metadata?.must_change_password === true && !hasSupabaseServiceRoleConfig()) redirect("/recuperar/nueva?error=configuracion&required=1");
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password, data: { must_change_password: false } });
   if (error) {
     console.error("Supabase Auth could not update the account password.", { status: error.status, code: error.code });
@@ -331,7 +341,9 @@ export async function updatePassword(formData: FormData) {
       user_metadata: { must_change_password: false },
     });
     if (adminUpdateError) {
-      console.error("Could not clear administrative password-change flag.", adminUpdateError);
+      console.error("Could not clear administrative password-change flag.", { code: adminUpdateError.code });
+      await supabase.auth.signOut();
+      redirect("/recuperar?error=activacion");
     }
   }
   const attemptsReset = await resetLoginAttempts(user.id);
@@ -347,4 +359,31 @@ export async function signOut() {
   if (user && hasSupabaseServiceRoleConfig()) await recordAuthEvent(user.id, "LOGOUT");
   await supabase.auth.signOut();
   redirect("/login");
+}
+
+export async function changeProfilePassword(formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
+  const parsed = z.object({ currentPassword: z.string().min(1).max(256), password: z.string().min(8).max(256), confirmPassword: z.string().max(256) }).strict().safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { ok: false, error: "Completa los campos y usa al menos 8 caracteres." };
+  const { currentPassword, password, confirmPassword } = parsed.data;
+  if (password !== confirmPassword) return { ok: false, error: "Las contraseñas nuevas no coinciden." };
+  if (password === TEMPORARY_PASSWORD || password === "Tec12345!") return { ok: false, error: "Elige una contraseña personal distinta de la genérica." };
+  if (password === currentPassword) return { ok: false, error: "La contraseña nueva debe ser diferente de la actual." };
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user?.email) return { ok: false, error: "Inicia sesión de nuevo para cambiar tu contraseña." };
+  const verifier = createPasswordVerificationClient();
+  const { data, error: verificationError } = await verifier.auth.signInWithPassword({ email: user.email, password: currentPassword });
+  if (verificationError || data.user?.id !== user.id) return { ok: false, error: verificationError?.code === "invalid_credentials" ? "La contraseña actual no es correcta." : "No se pudo verificar tu contraseña. Intenta de nuevo." };
+  await verifier.auth.signOut({ scope: "local" });
+  const required = user.app_metadata?.must_change_password === true;
+  if (required && !hasSupabaseServiceRoleConfig()) return { ok: false, error: "Falta la configuración administrativa para completar el cambio obligatorio." };
+  const { error } = await supabase.auth.updateUser({ password, data: { must_change_password: false } });
+  if (error) return { ok: false, error: error.code === "same_password" ? "Elige una contraseña diferente de la anterior." : "No se pudo actualizar la contraseña. Intenta de nuevo." };
+  if (required) {
+    const { error: flagError } = await createServiceRoleClient().auth.admin.updateUserById(user.id, { app_metadata: { must_change_password: false } });
+    if (flagError) return { ok: false, error: "Tu contraseña cambió, pero falta completar la activación. Usa la recuperación de cuenta." };
+    await supabase.auth.refreshSession();
+  }
+  await recordAuditEvent({ actorId: user.id, action: "cambio_contrasena", module: "Perfil", resourceType: "usuario", resourceId: user.id });
+  return { ok: true };
 }
