@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PersonalScheduleWorkspace } from "@/components/personal-schedule-workspace";
+import { TeacherEnrollmentForm } from "@/components/teacher-enrollment-form";
 
 type AcademicGroup = { id: string; code: string; subject: string; period: string };
 type AcademicStudent = { id: string; name: string; email: string; group: string };
@@ -34,6 +35,7 @@ export function AcademicWorkspace({ section, groups, students, schedule, persona
       {section === "horario" && <span className="pill">{schedule.length} bloques</span>}
     </div>
     {loadError ? <div className="empty" role="alert">No se pudo cargar la información académica. Actualiza la página para intentarlo de nuevo.</div> : <>
+      {role === "docente" && ["grupos", "alumnos"].includes(section) && groups.length > 0 && <TeacherEnrollmentForm groups={groups}/>}
       {section === "grupos" && (groups.length ? <div className="academic-card-grid">{groups.map((group) => <article className="academic-info-card" key={group.id}><span className="eyebrow">Grupo {group.code}</span><h3>{group.subject}</h3><p className="muted">{group.period}</p></article>)}</div> : <div className="empty">Todavía no tienes grupos asignados.</div>)}
       {section === "materias" && (subjects.length ? <div className="academic-card-grid">{subjects.map((group) => <article className="academic-info-card" key={group.id}><h3>{group.subject}</h3><p className="muted">Grupo {group.code} · {group.period}</p></article>)}</div> : <div className="empty">Todavía no tienes materias inscritas o asignadas.</div>)}
       {section === "alumnos" && (students.length ? <div className="table-scroll"><table className="access-log-table"><thead><tr><th>Matrícula</th><th>Grupo</th></tr></thead><tbody>{students.map((student) => <tr key={`${student.id}-${student.group}`}><td>{student.name}</td><td>{student.group}</td></tr>)}</tbody></table></div> : <div className="empty">No hay alumnos con inscripción activa en tus grupos.</div>)}
