@@ -569,12 +569,25 @@ export async function deletePersonalScheduleItem(id: string): Promise<ActionResu
   return { ok: true };
 }
 
+export async function loadChatInbox() {
+  const { supabase, user } = await actor();
+  if (!user) return { ok: false as const, error: "Inicia sesión para ver tus conversaciones." };
+  const [contacts, conversations] = await Promise.all([
+    supabase.rpc("list_chat_contacts"), supabase.rpc("list_my_chats"),
+  ]);
+  if (contacts.error || conversations.error) {
+    console.error("Could not load chat inbox.", { contacts: contacts.error?.code, conversations: conversations.error?.code });
+    return { ok: false as const, error: "No se pudieron cargar tus conversaciones. Intenta de nuevo." };
+  }
+  return { ok: true as const, contacts: contacts.data ?? [], conversations: conversations.data ?? [] };
+}
+
 export async function loadChatMessages(conversationId: string) {
   if (!idValue.safeParse(conversationId).success) return { ok: false as const, error: "La conversación seleccionada no es válida.", items: [] };
   const { supabase, user } = await actor();
   if (!user) return { ok: false as const, error: "Inicia sesión para ver tus mensajes.", items: [] };
   const { data, error } = await supabase.rpc("list_chat_messages", { target_conversation: conversationId });
-  if (error) return { ok: false as const, error: "No se pudieron cargar los mensajes. Verifica que estén aplicadas las migraciones 0014 y 0015.", items: [] };
+  if (error) { console.error("Could not load chat messages.", { code: error.code }); return { ok: false as const, error: "No se pudieron cargar los mensajes. Cierra y vuelve a abrir la conversación.", items: [] }; }
   const rows = (data ?? []) as { attachment_path: string | null }[];
   const paths = rows.flatMap(item => item.attachment_path ? [item.attachment_path] : []);
   const signedResult = paths.length ? await supabase.storage.from("chat-attachments").createSignedUrls(paths, 3600) : null;

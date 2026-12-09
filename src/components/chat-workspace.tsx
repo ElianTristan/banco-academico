@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Check, FileText, ImagePlus, MessageCircle, Plus, Send, UserRound, Users, X } from "lucide-react";
-import { createGroupChat, loadChatMessages, sendChatMessage, startDirectChat } from "@/app/academic/actions";
+import { createGroupChat, loadChatInbox, loadChatMessages, sendChatMessage, startDirectChat } from "@/app/academic/actions";
 import { createClient } from "@/lib/supabase/client";
 import type { AppRole } from "@/lib/roles";
 
@@ -15,8 +15,13 @@ const roleNames: Record<AppRole, string> = { alumno: "Alumno", docente: "Docente
 const acceptedMimeTypes = ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "audio/mpeg", "audio/mp4", "audio/ogg", "audio/wav", "audio/webm", "video/mp4", "video/webm", "video/quicktime"];
 const maxFileSize = 25 * 1024 * 1024;
 
-export function ChatWorkspace({ userId, ready, contacts, conversations, initialConversationId }: { userId: string; ready: boolean; contacts: Contact[]; conversations: Conversation[]; initialConversationId?: string }) {
+export function ChatWorkspace({ userId, ready, contacts: initialContacts, conversations: initialConversations, initialConversationId }: { userId: string; ready: boolean; contacts: Contact[]; conversations: Conversation[]; initialConversationId?: string }) {
   const router = useRouter();
+  const [contacts, setContacts] = useState(initialContacts);
+  const [conversations, setConversations] = useState(initialConversations);
+  const activeConversation = useRef<string | null>(null);
+  const messageRequest = useRef(0);
+  useEffect(() => { setContacts(initialContacts); setConversations(initialConversations); }, [initialContacts, initialConversations]);
   const fileInput = useRef<HTMLInputElement>(null);
   const [selectedId, setSelectedId] = useState<string | null>(initialConversationId ?? conversations[0]?.conversation_id ?? null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -28,40 +33,85 @@ export function ChatWorkspace({ userId, ready, contacts, conversations, initialC
   const [creatingGroup, setCreatingGroup] = useState(false);
   const [groupTitle, setGroupTitle] = useState("");
   const [groupMembers, setGroupMembers] = useState<string[]>([]);
+  activeConversation.current = selectedId;
   const selected = conversations.find(item => item.conversation_id === selectedId);
 
   const refreshMessages = useCallback(async () => {
-    if (!selectedId) { setMessages([]); return; }
-    const result = await loadChatMessages(selectedId);
-    if (result.ok) { setMessages(result.items as ChatMessage[]); setError(""); }
-    else setError(result.error);
+    const conversationId = selectedId;
+    const requestId = ++messageRequest.current;
+    if (!conversationId) { setMessages([]); return; }
+    try {
+      const result = await loadChatMessages(conversationId);
+      if (activeConversation.current !== conversationId || requestId !== messageRequest.current) return;
+      if (result.ok) { setMessages(result.items as ChatMessage[]); }
+      else setError(result.error);
+    } catch {
+      if (activeConversation.current === conversationId) setError("No se pudieron actualizar los mensajes. Revisa tu conexión.");
+    }
   }, [selectedId]);
 
   useEffect(() => {
+    if (initialConversationId) setSelectedId(initialConversationId);
+  }, [initialConversationId]);
+
+  const cancelMessageRequest = useCallback(() => { messageRequest.current++; }, []);
+  useEffect(() => {
+    setMessages([]);
     void refreshMessages();
-    const timer = window.setInterval(() => void refreshMessages(), 7000);
-    return () => window.clearInterval(timer);
+    return cancelMessageRequest;
+  }, [refreshMessages, cancelMessageRequest]);
+
+  useEffect(() => {
+    let active = true;
+    let pending = false;
+    const refreshInbox = async () => {
+      if (pending || document.visibilityState === "hidden") return;
+      pending = true;
+      try {
+        const result = await loadChatInbox();
+        if (!active) return;
+        if (result.ok) {
+          setContacts(result.contacts as Contact[]);
+          setConversations(result.conversations as Conversation[]);
+        } else setError(result.error);
+        await refreshMessages();
+      } catch {
+        if (active) setError("No se pudo actualizar la bandeja de mensajes. Revisa tu conexión.");
+      } finally { pending = false; }
+    };
+    const timer = window.setInterval(() => void refreshInbox(), 7000);
+    const onFocus = () => void refreshInbox();
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener("focus", onFocus); document.removeEventListener("visibilitychange", onFocus); };
   }, [refreshMessages]);
 
   async function openContact(contact: Contact) {
     setBusy(true); setError("");
+    try {
     const result = await startDirectChat(contact.id);
-    setBusy(false);
     if (!result.ok || !result.data?.conversationId) { setError(result.ok ? "No se pudo abrir el chat." : result.error); return; }
-    setSelectedId(result.data.conversationId);
+    const conversationId = result.data.conversationId;
+    setConversations(items => items.some(item => item.conversation_id === conversationId) ? items : [{ conversation_id: conversationId, contact_id: contact.id, full_name: contact.full_name, role: contact.role, is_group: false, member_count: 2, unread_count: 0, updated_at: new Date().toISOString() }, ...items]);
+    setSelectedId(conversationId);
     setCreatingGroup(false);
     router.refresh();
+    } catch { setError("No se pudo abrir la conversación. Revisa tu conexión e intenta de nuevo."); }
+    finally { setBusy(false); }
   }
 
   async function createGroup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setError("");
+    try {
     const result = await createGroupChat(groupTitle, groupMembers);
-    setBusy(false);
     if (!result.ok || !result.data?.conversationId) { setError(result.ok ? "No se pudo crear el grupo." : result.error); return; }
     setSelectedId(result.data.conversationId);
+    setConversations(items => [{ conversation_id: result.data!.conversationId!, contact_id: null, full_name: groupTitle.trim(), role: null, is_group: true, member_count: groupMembers.length + 1, unread_count: 0, updated_at: new Date().toISOString() }, ...items.filter(item => item.conversation_id !== result.data!.conversationId)]);
     setCreatingGroup(false); setGroupMembers([]); setGroupTitle("");
     router.refresh();
+    } catch { setError("No se pudo crear el grupo. Revisa tu conexión e intenta de nuevo."); }
+    finally { setBusy(false); }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -71,19 +121,21 @@ export function ChatWorkspace({ userId, ready, contacts, conversations, initialC
       setError("Este formato no está permitido o supera el límite de 25 MB."); return;
     }
     setBusy(true); setError("");
+    const sendingConversationId = selectedId;
+    const sendingDraft = draft;
     let path = "";
+    try {
     let attachment: { path: string; name: string; mime: string; size: number } | undefined;
     if (file) {
       const safeName = file.name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]/g, "-").slice(-120);
-      path = `${userId}/${selectedId}/${crypto.randomUUID()}/${safeName}`;
+      path = `${userId}/${sendingConversationId}/${crypto.randomUUID()}/${safeName}`;
       const { error: uploadError } = await createClient().storage.from("chat-attachments").upload(path, file, { contentType: file.type, upsert: false });
       if (uploadError) {
-        setBusy(false); setError("No se pudo cargar el archivo. Verifica que esté aplicada la migración 0015."); return;
+        setError("No se pudo cargar el archivo. Verifica que esté aplicada la migración 0015."); return;
       }
       attachment = { path, name: safeName, mime: file.type, size: file.size };
     }
-    const result = await sendChatMessage(selectedId, draft, attachment);
-    setBusy(false);
+    const result = await sendChatMessage(sendingConversationId, sendingDraft, attachment);
     if (!result.ok) {
       if (path) await createClient().storage.from("chat-attachments").remove([path]);
       setError(result.error); return;
@@ -92,6 +144,8 @@ export function ChatWorkspace({ userId, ready, contacts, conversations, initialC
     if (fileInput.current) fileInput.current.value = "";
     await refreshMessages();
     router.refresh();
+    } catch { setError("No se pudo confirmar el envío. Revisa la conversación antes de volver a enviarlo."); }
+    finally { setBusy(false); }
   }
 
   function toggleGroupMember(id: string) {
@@ -100,7 +154,7 @@ export function ChatWorkspace({ userId, ready, contacts, conversations, initialC
 
   const visibleContacts = contacts.filter(contact => `${contact.full_name} ${roleNames[contact.role]}`.toLocaleLowerCase().includes(filter.toLocaleLowerCase()));
 
-  if (!ready) return <section className="panel"><div className="empty" role="status"><MessageCircle size={22}/><h2>Actualiza la mensajería</h2><p>Aplica <strong>supabase/migrations/0015_group_chat_media_and_unread.sql</strong> en el SQL Editor de Supabase para habilitar grupos, archivos e indicador de mensajes sin leer.</p></div></section>;
+  if (!ready) return <section className="panel"><div className="empty" role="status"><MessageCircle size={22}/><h2>No se pudo cargar Mensajes</h2><p>No se pudo cargar la bandeja. Recarga la página; si el problema continúa, contacta al administrador.</p></div></section>;
 
   return <section className="panel chat-workspace" aria-label="Mensajes directos y grupos">
     <aside className="chat-people">
@@ -109,7 +163,7 @@ export function ChatWorkspace({ userId, ready, contacts, conversations, initialC
       {creatingGroup && <form className="chat-group-form" onSubmit={createGroup}><label><span>Nombre del grupo</span><input value={groupTitle} onChange={event => setGroupTitle(event.target.value)} maxLength={100} minLength={2} required placeholder="Ej. Equipo de proyecto"/></label><small>Selecciona al menos 2 personas. Puedes combinar alumnos, docentes y administración.</small><button className="button" type="submit" disabled={busy || groupMembers.length < 2}><Users size={15}/> Crear grupo ({groupMembers.length + 1})</button></form>}
       <div className="chat-list-label">Chats</div>
       <div className="chat-contact-list">
-        {conversations.map(item => <button type="button" key={item.conversation_id} className={`chat-person${selectedId === item.conversation_id ? " is-active" : ""}`} onClick={() => { setSelectedId(item.conversation_id); setError(""); }}>
+        {conversations.map(item => <button type="button" key={item.conversation_id} className={`chat-person${selectedId === item.conversation_id ? " is-active" : ""}`} disabled={busy} onClick={() => { setSelectedId(item.conversation_id); setDraft(""); setFile(null); setError(""); }}>
           <span className="chat-avatar">{item.is_group ? <Users size={17}/> : <UserRound size={17}/>}</span><span className="chat-person-copy"><strong>{item.full_name}</strong><small>{item.is_group ? `Grupo · ${item.member_count} integrantes` : roleNames[item.role ?? "alumno"]}</small></span>{item.unread_count > 0 && <span className="chat-unread-badge" aria-label={`${item.unread_count} mensajes sin leer`}>{item.unread_count > 99 ? "99+" : item.unread_count}</span>}
         </button>)}
         {!conversations.length && <p className="chat-empty-hint">Aún no tienes conversaciones.</p>}
@@ -134,7 +188,7 @@ export function ChatWorkspace({ userId, ready, contacts, conversations, initialC
             <small>{item.sender_id === userId ? "Tú" : item.sender_name} · {new Date(item.created_at).toLocaleString("es-MX", { dateStyle: "short", timeStyle: "short" })}</small>
           </article>)}
         </div>
-        <form className="chat-compose" onSubmit={submit}><label className="sr-only" htmlFor="chat-message">Escribe un mensaje</label><textarea id="chat-message" value={draft} onChange={event => setDraft(event.target.value)} placeholder="Escribe un mensaje…" maxLength={4000} rows={2}/><input ref={fileInput} className="chat-file-input" type="file" accept={acceptedMimeTypes.join(",")} onChange={event => setFile(event.target.files?.[0] ?? null)}/><button className="chat-attach-button" type="button" onClick={() => fileInput.current?.click()} aria-label="Adjuntar archivo" title="Adjuntar foto, multimedia o PDF"><ImagePlus size={19}/></button><button className="button" type="submit" disabled={busy || (!draft.trim() && !file)} aria-label="Enviar mensaje"><Send size={17}/><span>Enviar</span></button></form>
+        <form className="chat-compose" onSubmit={submit}><label className="sr-only" htmlFor="chat-message">Escribe un mensaje</label><textarea id="chat-message" value={draft} onChange={event => setDraft(event.target.value)} placeholder="Escribe un mensaje…" maxLength={4000} rows={2} disabled={busy}/><input ref={fileInput} className="chat-file-input" type="file" accept={acceptedMimeTypes.join(",")} onChange={event => setFile(event.target.files?.[0] ?? null)}/><button className="chat-attach-button" type="button" onClick={() => fileInput.current?.click()} aria-label="Adjuntar archivo" title="Adjuntar foto, multimedia o PDF"><ImagePlus size={19}/></button><button className="button" type="submit" disabled={busy || (!draft.trim() && !file)} aria-label="Enviar mensaje"><Send size={17}/><span>Enviar</span></button></form>
         {file && <div className="chat-selected-file"><FileText size={15}/><span>{file.name}</span><small>{(file.size / (1024 * 1024)).toFixed(1)} MB</small><button type="button" onClick={() => { setFile(null); if (fileInput.current) fileInput.current.value = ""; }} aria-label="Quitar archivo"><X size={15}/></button></div>}
       </> : <div className="chat-empty-thread chat-no-selection"><MessageCircle size={30}/><h2>Tu espacio de mensajes</h2><p>Selecciona una conversación, busca a una persona o crea un grupo con la comunidad.</p></div>}
       {error && <p className="form-error chat-error" role="alert">{error}</p>}
