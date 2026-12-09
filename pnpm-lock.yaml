@@ -8,9 +8,6 @@ importers:
 
   .:
     dependencies:
-      '@ai-sdk/google':
-        specifier: 4.0.133
-        version: 4.0.133(zod@4.6.5)
       '@ai-sdk/groq':
         specifier: 4.0.91
         version: 4.0.91(zod@4.6.5)
@@ -77,12 +74,6 @@ packages:
 
   '@ai-sdk/gateway@4.0.163':
     resolution: {integrity: sha512-ueAF0MX1UqYHilDIXWjnNkwJBrMu8xHU7rCFGgm7zt1r1soxYETQ8HQybl+9oVQSXNSvWKZ3RgHKJFeLOPE6Qg==}
-    engines: {node: '>=22'}
-    peerDependencies:
-      zod: ^3.25.76 || ^4.1.8
-
-  '@ai-sdk/google@4.0.133':
-    resolution: {integrity: sha512-CaDwHTJzwNpqmAmw3ioUUonFKXwA9BYGoJTNywSkPQv0X2AaTlnGY+Mxob6XgqtVgYEdM6Mh6Mb4U9e66YW3pg==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -2003,12 +1994,6 @@ snapshots:
       '@ai-sdk/provider': 4.0.40
       '@ai-sdk/provider-utils': 5.0.88(zod@4.6.5)
       '@vercel/oidc': 3.2.0
-      zod: 4.6.5
-
-  '@ai-sdk/google@4.0.133(zod@4.6.5)':
-    dependencies:
-      '@ai-sdk/provider': 4.0.40
-      '@ai-sdk/provider-utils': 5.0.88(zod@4.6.5)
       zod: 4.6.5
 
   '@ai-sdk/groq@4.0.91(zod@4.6.5)':

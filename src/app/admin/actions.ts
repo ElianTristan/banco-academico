@@ -81,8 +81,10 @@ async function verifyAdministratorPassword(
   }
   if (data.user?.id !== administrator.actorId) {
     console.error("Administrator password verification resolved to a different account.");
+    await verifier.auth.signOut({ scope: "local" });
     return { ok: false, error: "No se pudo comprobar tu identidad. Inicia sesión de nuevo." };
   }
+  await verifier.auth.signOut({ scope: "local" });
   return null;
 }
 
@@ -95,10 +97,6 @@ export async function createManagedUser(formData: FormData): Promise<AdminAction
   if (!hasSupabaseServiceRoleConfig()) {
     console.error("Cannot invite a managed user: service-role configuration is missing.");
     return { ok: false, error: "El alta requiere configuración administrativa del servidor. Contacta al responsable técnico." };
-  }
-  if (!TEMPORARY_PASSWORD) {
-    console.error("Cannot create a managed user: INSTITUTIONAL_TEMPORARY_PASSWORD is missing.");
-    return { ok: false, error: "Falta configurar la contraseña temporal institucional en el servidor." };
   }
 
   const service = createServiceRoleClient();
@@ -267,10 +265,6 @@ export async function createManagedAdministrator(formData: FormData): Promise<Ad
   if (!hasSupabaseServiceRoleConfig()) {
     console.error("Cannot create an administrator: service-role configuration is missing.");
     return { ok: false, error: "El alta requiere configuración administrativa del servidor." };
-  }
-  if (!TEMPORARY_PASSWORD) {
-    console.error("Cannot create an administrator: INSTITUTIONAL_TEMPORARY_PASSWORD is missing.");
-    return { ok: false, error: "Falta configurar la contraseña temporal institucional en el servidor." };
   }
 
   const service = createServiceRoleClient();

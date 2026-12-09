@@ -172,9 +172,10 @@ check("Las claves nuevas cumplen ocho caracteres, clases y carácter especial", 
   assert.match(authForm, /Carácter especial/);
   assert.match(authForm, /checks=\{mode === "register" \|\| mode === "new-password"/);
 });
-check("Contraseña temporal institucional configurada en entorno server-only y asignada en createUser", () => {
-  assert.match(constants, /TEMPORARY_PASSWORD\s*=\s*process\.env\.INSTITUTIONAL_TEMPORARY_PASSWORD/);
-  assert.match(environmentExample, /^INSTITUTIONAL_TEMPORARY_PASSWORD=/m);
+check("Contraseña temporal institucional fija en servidor y asignada en createUser", () => {
+  assert.match(constants, /TEMPORARY_PASSWORD\s*=\s*"Tec12345!"/);
+  assert.match(constants, /import "server-only"/);
+  assert.doesNotMatch(environmentExample, /^NEXT_PUBLIC_.*SERVICE_ROLE/m);
   assert.match(adminActions, /import\s*\{\s*TEMPORARY_PASSWORD\s*\}\s*from\s*["']@\/lib\/constants["']/);
   assert.match(auth, /import\s*\{\s*TEMPORARY_PASSWORD\s*\}\s*from\s*["']@\/lib\/constants["']/);
   assert.match(adminActions, /createUser\(\s*\{[\s\S]*?password:\s*TEMPORARY_PASSWORD/);

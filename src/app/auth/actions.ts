@@ -1,6 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { resolveSiteUrl } from "@/lib/site-url";
 import { z } from "zod";
 import {
   createClient,
@@ -109,19 +111,15 @@ async function resetLoginAttempts(userId: string) {
   return true;
 }
 
-function configuredSiteUrl() {
-  const value = process.env.NEXT_PUBLIC_SITE_URL;
-  if (!value) return null;
-
-  try {
-    const url = new URL(value);
-    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return null;
-    if (url.protocol !== "https:" && process.env.NODE_ENV === "production") return null;
-    if (process.env.NODE_ENV === "production" && ["localhost", "127.0.0.1", "::1"].includes(url.hostname)) return null;
-    return url;
-  } catch {
-    return null;
-  }
+async function configuredSiteUrl() {
+  const incoming = await headers();
+  return resolveSiteUrl({
+    configuredUrl: process.env.NEXT_PUBLIC_SITE_URL,
+    origin: incoming.get("origin"),
+    host: incoming.get("host"),
+    forwardedProto: incoming.get("x-forwarded-proto"),
+    production: process.env.NODE_ENV === "production",
+  });
 }
 
 async function resolveEmailForRole(role: z.infer<typeof appRoleSchema>, identifier: string) {
@@ -259,7 +257,7 @@ export async function signUp(formData: FormData) {
   const parsed = z.object({ firstName: z.string().trim().min(2), lastName: z.string().trim().min(2), email: emailSchema, controlNumber: z.string().trim().max(30).optional(), password: passwordSchema, confirmPassword: z.string() }).strict().safeParse(Object.fromEntries(formData));
   if (!parsed.success || parsed.data.password !== parsed.data.confirmPassword) redirect("/registro?tipo=alumno&error=datos");
   const { firstName, lastName, email, controlNumber, password } = parsed.data;
-  const siteUrl = configuredSiteUrl();
+  const siteUrl = await configuredSiteUrl();
   if (!hasSupabaseConfig() || !siteUrl) {
     console.error("Account confirmation URL is unavailable: NEXT_PUBLIC_SITE_URL is missing or invalid for this environment.");
     redirect("/registro?tipo=alumno&error=configuracion");
@@ -287,7 +285,7 @@ export async function signUp(formData: FormData) {
 export async function requestPasswordReset(formData: FormData) {
   const parsed = emailSchema.safeParse(formData.get("email"));
   if (!parsed.success) redirect("/recuperar?error=correo");
-  const siteUrl = configuredSiteUrl();
+  const siteUrl = await configuredSiteUrl();
   if (!hasSupabaseConfig()) redirect("/recuperar?error=configuracion");
   if (!siteUrl) {
     console.error("Password recovery URL is unavailable: NEXT_PUBLIC_SITE_URL is missing or invalid for this environment.");
@@ -300,7 +298,12 @@ export async function requestPasswordReset(formData: FormData) {
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data, { redirectTo: redirectTo.toString() });
   if (error) {
     console.error("Supabase Auth could not start password recovery.", { status: error.status, code: error.code });
-    redirect(error.status === 429 || error.code === "over_email_send_rate_limit" ? "/recuperar?error=limite" : "/recuperar?error=recuperacion");
+    if (error.status === 429 || ["over_email_send_rate_limit", "over_request_rate_limit"].includes(error.code ?? "")) redirect("/recuperar?error=limite");
+    if (error.code === "email_address_not_authorized") redirect("/recuperar?error=correo_no_habilitado");
+    if (error.code === "email_address_invalid") redirect("/recuperar?error=correo");
+    // Never disclose whether an address has an account.
+    if (error.code === "user_not_found") redirect("/recuperar?sent=1");
+    redirect("/recuperar?error=recuperacion");
   }
   redirect("/recuperar?sent=1");
 }

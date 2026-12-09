@@ -10,10 +10,10 @@
     "lint": "eslint .",
     "security:check": "node scripts/security-static-check.mjs",
     "typecheck": "tsc --noEmit",
-    "security:agent": "node scripts/agent-security-check.mjs"
+    "security:agent": "node scripts/agent-security-check.mjs",
+    "security:auth": "node scripts/auth-workflow-check.mjs"
   },
   "dependencies": {
-    "@ai-sdk/google": "4.0.133",
     "@ai-sdk/groq": "4.0.91",
     "@supabase/ssr": "^0.7.0",
     "@supabase/supabase-js": "^2.57.0",

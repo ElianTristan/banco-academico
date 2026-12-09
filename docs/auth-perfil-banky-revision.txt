@@ -1,0 +1,127 @@
+Banco Académico — revisión de requisitos (8 de diciembre de 2026)
+Rama: fix/auth-perfil-banky, basada en el trabajo previo 149fc68.
+No se modificaron variables de Vercel ni configuración, tablas o datos de Supabase.
+Las consultas a catálogos de Supabase fueron de solo lectura.
+
+1. Causas raíz y correcciones
+Recuperación: el mensaje se encuentra en src/components/auth-form.tsx.
+Originalmente error=configuracion agrupaba la ausencia/invalidez de
+NEXT_PUBLIC_SITE_URL con problemas generales de Auth, aunque las claves
+públicas estuvieran presentes. En el código base actual configuracion se
+usa cuando hasSupabaseConfig no encuentra NEXT_PUBLIC_SUPABASE_URL o
+NEXT_PUBLIC_SUPABASE_ANON_KEY (o contienen los placeholders de build).
+La ausencia/invalidez de SITE_URL produce sitio. Se añade el respaldo que
+faltaba al origen de la petición, validado contra Host. En producción se
+rechazan HTTP, localhost, *.localhost, 127.* y ::1. No se confía en un
+x-forwarded-host arbitrario. Se mantienen los nombres de variables existentes.
+Los fallos de envío se distinguen de configuración y límites; un correo no
+registrado mantiene respuesta neutral para no enumerar cuentas.
+El último fallo SMTP comprobado en esta conversación fue Gmail 535:
+Username and Password not accepted. El código de la aplicación no corrige una
+contraseña SMTP incorrecta. Esta revisión no modifica SMTP ni envía correos.
+
+Administración: el bloqueo original era TEMPORARY_PASSWORD vacío cuando faltaba
+INSTITUTIONAL_TEMPORARY_PASSWORD. El trabajo previo incorporaba un respaldo;
+esta revisión fija exactamente Tec12345! en el módulo server-only y elimina
+esa dependencia de configuración y los guards que ya no eran alcanzables.
+Se conserva createUser, email_confirm, la bandera app_metadata.must_change_password,
+la comprobación del administrador, la reautenticación y el aprovisionamiento
+mediante RPC. Se cierra solo la sesión aislada de reautenticación (scope local).
+Se verificó por catálogo que finalize_admin_created_user,
+finalize_admin_created_administrator y registrar_evento existen y son
+ejecutables por service_role. No se crearon cuentas reales para probar.
+
+2. Funcionalidad conservada y completada
+Perfil: Seguridad está integrada para los tres roles. Reautenticación antes de
+updateUser, mínimo ocho caracteres, confirmación coincidente y rechazo de la
+contraseña genérica; guard obligatorio en middleware, portal y acciones;
+limpieza de bandera administrativa al terminar. Se preserva la interfaz actual.
+
+Banky: se elige exclusivamente Groq (GROQ_API_KEY), con Vercel AI SDK y tool calling.
+Se retiran Gemini como proveedor activo, su dependencia y el fallback entre
+proveedores. GEMINI_API_KEY se conserva en el ejemplo y no se cambia en Vercel.
+Se mantienen herramientas por rol, consultas bajo sesión/RLS, hasta tres
+herramientas y 55 segundos por solicitud, streaming, confirmaciones vinculadas
+al usuario con token de un solo uso y expiración de diez minutos. Las
+inscripciones usan banky_set_own_enrollment con la sesión del alumno.
+La UI muestra estados en español; las herramientas no entregan resultados
+si no pueden registrar su acción en la bitácora. La confirmación de escritura
+ya falla de forma segura si no se registra la intención antes de ejecutarla.
+Las contraseñas y datos de las tarjetas privadas no se envían al modelo.
+
+3. Variables de Vercel
+No se necesitan nombres nuevos ni se cambiaron nombres o valores existentes.
+GROQ_API_KEY debe estar disponible en cada entorno donde se pruebe Banky;
+la revisión previa encontró que solo tenía alcance Production. Para Preview,
+es necesario ampliar ese alcance conservando el mismo nombre y valor.
+NEXT_PUBLIC_SITE_URL tiene prioridad; el origen de la petición es el respaldo.
+El dominio de retorno debe estar en la lista de URLs permitidas de Supabase.
+Esta revisión no modifica esa lista. Para PKCE, probar solicitud y apertura en
+el mismo dominio y navegador; las plantillas OTP soportadas permiten usar el
+hash de token sin depender de la cookie del navegador original.
+INSTITUTIONAL_TEMPORARY_PASSWORD deja de ser una dependencia del código.
+
+4. Migración SQL
+Archivo: supabase/migrations/20261209010745_banky_confirmable_enrollments.sql.
+Generada con la CLI oficial; NO ejecutada. Usa tabla/índice IF NOT EXISTS,
+políticas recreables y funciones CREATE OR REPLACE para tolerar una instalación
+previa de estos objetos. Incluye RLS de confirmaciones, consumo único,
+catálogo de grupos/horarios disponibles e inscripción propia mediante función
+SECURITY INVOKER, protección de identidad de inscripción y cruces de horario.
+La inspección remota encontró ya presentes la tabla assistant_pending_actions,
+las políticas de inscripción/confirmación y banky_set_own_enrollment. El
+historial de migraciones remoto está vacío. No aplicar automáticamente esta
+migración ni el conjunto completo de migraciones; revisar primero el historial
+y el esquema existente. docs/sql/banky-actions-proposed.sql queda como referencia
+histórica y apunta al archivo canónico. No ejecutar ambos archivos.
+No se necesita una columna must_change_password: se usa app_metadata de Auth.
+
+5. Verificación
+pnpm lint, pnpm typecheck, pnpm build, pnpm security:check (23 comprobaciones),
+pnpm security:auth, pnpm security:agent y node scripts/agent-http-smoke.mjs.
+Las pruebas de Auth cubren autorización y reautenticación administrativas,
+correo duplicado, limpieza de alta incompleta, reset genérico, validaciones y
+cambio de contraseña, limpieza de bandera y errores de recuperación.
+Las pruebas de Banky cubren Confirmar/Cancelar, consumo único concurrente,
+propietario, rol, vencimiento, bitácora obligatoria, proveedor único y redacción
+de secretos fragmentados en streaming. HTTP comprueba Origin, entradas inválidas,
+rechazo anónimo y enlaces sin token. Auth, modelo e inscripciones de estas
+pruebas usan simulaciones locales. No equivalen a pruebas reales con usuarios.
+
+6. Pruebas manuales pendientes con cuentas de prueba autorizadas
+- Recuperación: solicitar desde el dominio activo; comprobar recepción, pulsar
+Continuar, elegir una contraseña y entrar con ella. Repetir con enlace vencido
+y límite de correo. Usar un SMTP válido; un 535 de Gmail requiere corregir sus
+credenciales fuera de esta revisión.
+- Admin: en Administradores dar de alta una cuenta de prueba con la contraseña
+del actor. Probar correo duplicado. Entrar con Tec12345!, comprobar el cambio
+obligatorio y verificar bitácora. Probar también altas alumno/docente desde su
+directorio y Restablecer a contraseña genérica en una cuenta de prueba.
+- Perfil: con cada rol, probar actual incorrecta, nueva corta/genérica,
+confirmación distinta y cambio válido. Cerrar sesión y entrar con la nueva.
+Revisar móvil/escritorio y temas claro/oscuro.
+- Banky: alumno pide una inscripción, comprueba materia/grupo, pulsa Confirmar
+y verifica su carga. Cancelar no debe cambiarla; reutilizar una tarjeta,
+otro usuario, otro rol o un cruce de horario deben fallar. Docente consulta
+sus grupos/materiales. Admin busca cuentas, prepara alta/reset y revisa la
+bitácora; los campos privados solo se completan en la tarjeta.
+
+7. Archivos modificados en esta revisión
+.env.example
+docs/auth-perfil-banky-revision.txt
+docs/recuperacion-de-contrasena.md
+docs/sql/banky-actions-proposed.sql
+package.json
+pnpm-lock.yaml
+scripts/agent-security-check.mjs
+scripts/auth-workflow-check.mjs
+scripts/security-static-check.mjs
+src/app/admin/actions.ts
+src/app/api/chat/route.ts
+src/app/auth/actions.ts
+src/components/assistant-widget.tsx
+src/components/auth-form.tsx
+src/lib/agent/provider.ts
+src/lib/constants.ts
+src/lib/site-url.ts
+supabase/migrations/20261209010745_banky_confirmable_enrollments.sql

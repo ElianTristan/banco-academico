@@ -16,7 +16,7 @@ En **Authentication → Email Templates → Reset Password**, usa un enlace que 
 <p>Si no lo solicitaste, ignora este correo.</p>
 ```
 
-`NEXT_PUBLIC_SITE_URL` debe apuntar al dominio activo; en producción usa la URL pública de arriba. Tras confirmar, `/recuperar/nueva` requiere contraseña y confirmación, aplica las reglas mostradas en pantalla y actualiza la cuenta con `updateUser`.
+`NEXT_PUBLIC_SITE_URL` tiene prioridad. Si falta o es inválida, se usa el origen de la petición, validado contra Host; en producción se rechazan HTTP y localhost. La aplicación no usa un host reenviado arbitrario para construir el enlace. La URL de retorno debe estar permitida en Supabase Auth. El código no modifica esa lista. Esta variable debe apuntar al dominio activo; en producción usa la URL pública de arriba. Tras confirmar, `/recuperar/nueva` requiere contraseña y confirmación, aplica las reglas mostradas en pantalla y actualiza la cuenta con `updateUser`.
 
 ## Correo de producción
 
@@ -24,6 +24,6 @@ El SMTP predeterminado de Supabase sirve para pruebas: actualmente limita el env
 
 ## Cuentas creadas por administración
 
-Configura `INSTITUTIONAL_TEMPORARY_PASSWORD` como variable de entorno **server-only** en Vercel (Production, Preview y Development según corresponda). La aplicación la usa al crear cuentas administradas; exige cambio en el primer ingreso y no muestra el valor en la interfaz. No uses un prefijo `NEXT_PUBLIC_`.
+La contraseña temporal institucional es `Tec12345!`, definida exclusivamente en el servidor. No requiere una variable adicional y no se muestra en Banky ni se registra en la bitácora. Las cuentas creadas o restablecidas llevan `app_metadata.must_change_password` y deben reemplazarla antes de acceder al portal.
 
 La página de confirmación acepta tanto el token OTP de la plantilla anterior como el código PKCE de la plantilla estándar. En ambos casos valida el enlace al pulsar Continuar. No se ejecutaron cambios de plantilla ni de URLs permitidas en Supabase.

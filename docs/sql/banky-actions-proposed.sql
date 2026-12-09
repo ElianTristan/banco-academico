@@ -1,4 +1,5 @@
--- PROPOSAL ONLY. Not applied. Review before placing in migration history.
+-- Historical proposal. Canonical migration: supabase/migrations/20261209010745_banky_confirmable_enrollments.sql
+-- Do not run both files.
 -- Extends the institutional policy to allow students to manage their own enrollment.
 begin;
 create table public.assistant_pending_actions (

@@ -28,6 +28,7 @@ const messages: Record<string, string> = {
   limite: "Se alcanzó el límite de correos. Espera unos minutos antes de intentar de nuevo.",
   configuracion: "El servicio de autenticación no está configurado para este entorno. Contacta al administrador.",
   enlace: "El enlace no es válido o venció. Solicita uno nuevo.",
+  correo_no_habilitado: "El servidor de correo todavía no permite enviar a esta dirección. Contacta al administrador.",
   recuperacion: "No pudimos iniciar la recuperación en este momento. Inténtalo más tarde.",
   actualizar: "No pudimos actualizar la contraseña. Solicita un enlace nuevo.",
   temporal: "Debes elegir una contraseña definitiva distinta de la contraseña temporal.",
